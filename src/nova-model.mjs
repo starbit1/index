@@ -47,6 +47,21 @@ export function answer(input,c,last){
  if(/\b(buy|sell|invest|predict|recommend|should i trade)\b/.test(q))return {text:'I can explain observed prices and exposure. I cannot recommend trades, predict returns or place orders.'}
  const m=c.markets||[]
  const matches=m.filter(x=>[x.symbol,x.name].some(t=>new RegExp('\\b'+t.toLowerCase()+'\\b').test(q)))
+ if(/\b(volatility|range|drawdown|swing|stress test)\b/.test(q)){
+  const x=matches[0]||m[last??c.selected??0]
+  if(!x?.fresh||x.closes?.length!==289)return {text:'I need 24 hours of fresh five-minute prices from the trading desk.'}
+  let peak=0,loss=0
+  for(const close of x.closes){peak=Math.max(peak,close);loss=Math.min(loss,close/peak-1)}
+  return {index:m.indexOf(x),text:x.symbol+' · Kraken USD · 24h closing range\n$'+Math.min(...x.closes).toFixed(4)+' – $'+peak.toFixed(4)+'\nLargest decline from an earlier peak: '+pct(loss*100)+'. This measures five-minute samples, including the latest quote. Intraday extremes may be larger.'}
+ }
+ const move=q.match(/(?:falls?|drops?|rises?|gains?|down|up)\s+(?:by )?(\d{1,2}(?:\.\d+)?|100)%/)
+ if(move&&matches.length===1){
+  const x=matches[0],held=m.filter(v=>v.qty>0)
+  if(c.hidden||!held.length||held.some(v=>!v.fresh))return {text:'Show your demo balances and wait for fresh quotes to model a change.'}
+  const total=held.reduce((s,v)=>s+v.qty*v.price,0),rate=Number(move[1])*(/^(fall|drop|down)/.test(move[0])?-1:1)
+  const diff=x.qty*x.price*rate/100
+  return {text:'Demo scenario · '+x.symbol+' '+pct(rate)+'\nPortfolio change: '+pct(diff*100/total)+' ('+diff.toFixed(2)+' USD). All other prices stay fixed in this illustration.'}
+ }
  let k=intent(q)
  if(tips[k])return {text:tips[k],link:k}
  if(k==='portfolio'){

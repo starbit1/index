@@ -47,10 +47,10 @@ function balances(){
  text('ethBal',hidden?'••••':bals[0]||'— ETH')
  text('usdcBal',hidden?'••••':bals[1]||'— USDC')
 }
-async function rpc(method,params){
- const response=await fetch(net().url,{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(12000)})
- const {result}=await response.json()
- if(!response.ok||typeof result!=='string'||!/^0x[0-9a-f]+$/i.test(result))throw Error()
+async function rpc(url,method,params){
+ const response=await fetch(url,{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(12000)})
+ const {result,error,id}=await response.json()
+ if(error||id!==1||!response.ok||typeof result!=='string'||!/^0x[0-9a-f]+$/i.test(result))throw Error()
  return BigInt(result)
 }
 async function select(address){
@@ -63,9 +63,23 @@ async function select(address){
  if(!address)return
  el('scan').href=net().explorer+'/address/'+address
  try{
-  const block='0x'+(await rpc('eth_blockNumber',[])).toString(16)
-  if(turn!==serial)return
-  const [eth,usdc]=await Promise.all([rpc('eth_getBalance',[address,block]),rpc('eth_call',[{to:net().token,data:token.encodeFunctionData('balanceOf',[address])},block])])
+  const network=el('network').value
+  const base=network==='base'
+  const endpoints=[net().url,'https://'+(base?'base':'optimism')+'-rpc.publicnode.com']
+  if(document.querySelector('meta[name=managed-rpc]'))endpoints.splice(0,2,'/rpc/'+network)
+  let block,eth,usdc,source
+  for(const url of endpoints){
+   try{
+    if(await rpc(url,'eth_chainId',[])!==(base?8453n:10n))continue
+    if(turn!==serial)return
+    block='0x'+(await rpc(url,'eth_blockNumber',[])).toString(16)
+    if(turn!==serial)return
+    ;[eth,usdc]=await Promise.all([rpc(url,'eth_getBalance',[address,block]),rpc(url,'eth_call',[{to:net().token,data:token.encodeFunctionData('balanceOf',[address])},block])])
+    source=new URL(url,location.href).hostname
+    break
+   }catch{if(turn!==serial)return}
+  }
+  if(!source)throw Error()
   if(turn!==serial)return
   const k=historyKey(el('network').value,address)
   try{samples=JSON.parse(localStorage.getItem(k)||'[]').filter(x=>[x.eth,x.usdc,x.date].every(Number.isFinite)).slice(-29)}catch{samples=[]}
@@ -74,7 +88,7 @@ async function select(address){
   samples.push(sample)
   try{localStorage.setItem(k,JSON.stringify(samples))}catch{}
   bals=[fmt(eth,'ETH'),fmt(usdc,'USDC')];balances()
-  text('stamp','Watch only · Block '+BigInt(block))
+  text('stamp','Watch only · Block '+BigInt(block)+' · '+source)
  }catch{if(turn===serial)text('stamp','Balances unavailable. Retry or check the explorer.')}
  finally{if(turn===serial)el('reload').disabled=false}
 }

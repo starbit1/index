@@ -94,5 +94,5 @@ modal.oninput=update
 
 window.novaSnapshot=()=>({hidden:hide,selected,markets:coins.map(([symbol,name,price,change],i)=>({
  symbol,name,price,change,qty:hide?null:state.qty[i],fresh:fresh(i)&&feeds[i].time<=Date.now(),
- hour:feeds[i].rows.at(-13)?.[4]
+ closes:feeds[i].rows.slice(-289).map(r=>r[4]),hour:feeds[i].rows.at(-13)?.[4]
 }))})

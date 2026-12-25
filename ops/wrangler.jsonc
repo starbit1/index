@@ -1,0 +1,10 @@
+{
+  "name":"starbit-edge",
+  "main":"edge.mjs",
+  "compatibility_date":"2026-06-01",
+  "workers_dev":false,
+  "preview_urls":false,
+  "assets":{"directory":"../dist","binding":"ASSETS","run_worker_first":true,"html_handling":"none"},
+  "ratelimits":[{"name":"RPC_LIMIT","namespace_id":"9708453","simple":{"limit":60,"period":60}}],
+  "routes":[{"pattern":"starbit.family/*","zone_name":"starbit.family"},{"pattern":"www.starbit.family/*","zone_name":"starbit.family"}]
+}

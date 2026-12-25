@@ -20,7 +20,7 @@ async function api(action,params){
 const stats=rows=>'<div class="kpis">'+rows.map(([name,value])=>'<section><small>'+safe(name)+'</small><strong>'+safe(value)+'</strong></section>').join('')+'</div>'
 const empty=msg=>'<p class="empty">'+msg+'</p>'
 function guest(){
- root.innerHTML='<section class="gateway"><img src="Icon.svg" width="58" alt=""><h2>'+(admin?'Restricted access':'Get paid with STARBIT')+'</h2><p>'+(admin?'Sign in with an authorized STARBIT administrator account.':'Sign in to issue a USDC invoice, request payment from a STARBIT ID or open an invoice. Your linked Base wallet receives funds directly.')+'</p><button id="enter">Sign in</button></section>'
+ root.innerHTML='<section class="gateway"><img src="Icon.svg" width="58" alt=""><h2>'+(admin?'Restricted access':'Get paid with STARBIT')+'</h2><p>'+(admin?'Sign in with an authorized administrator account and your authenticator. Set up two-step verification in Profile → Security &amp; devices.':'Sign in to issue a USDC invoice, request payment from a STARBIT ID or open an invoice. Your linked Base wallet receives funds directly.')+'</p><button id="enter">Sign in</button></section>'
  on('enter',()=>{if(app.id)throw Error('Sign out of the local wallet profile first.');app.login()})
 }
 async function load(force=false){
@@ -84,7 +84,7 @@ function consoleView(data){
  const {people,cases,offers,interest,restricted,events}=data
  root.innerHTML=stats([['Recent members',people.length],['Open cases',cases.filter(r=>['Received','In review'].includes(r.status)).length],['Active listings',offers.length]])+`
  <section><div class=row><h2>Moderation</h2><button class=plain id=reload>Refresh</button></div>
- <p>Latest 100 records in each category. Restrictions prevent new listings, messages and invoices. They do not freeze assets.</p>
+ <p><strong>Risk alerts · ${events.filter(e=>e.operation==='Risk alert').length}</strong> in the latest audit records. Review flagged accounts in the audit log. A warning alone does not establish fraud.</p><p>Latest 100 records in each category. Restrictions prevent new listings, messages and invoices. They do not freeze assets.</p>
  <div class=segments id=tools></div><label>Filter records<input id=search type=search placeholder="Username or reference"></label><div id=queue></div></section>`
  const tabs=['Cases','Members','Listings','Merchant interest','Audit log']
  const rows=[cases,people,offers,interest,events]

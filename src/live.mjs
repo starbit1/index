@@ -83,8 +83,21 @@ function review(title,summary){
  dlg.showModal();el('cancel').focus()
  })
 }
-async function submit(s,name,t,detail,deadline=Infinity,bill=null){
+async function submit(s,name,t,detail,deadline=Infinity,bill=null,payment=null){
  await verify(s);check(t.from===account,'Address changed.')
+ if(payment){
+  const {to,unit,value}=payment
+  const recent=load('transactions').filter(r=>r.status!=='Failed'&&Date.now()-r.submitted<600000&&r.payment)
+  check(!recent.some(r=>r.payment.to===to&&r.payment.unit===unit&&r.payment.value===value),'Duplicate transfer blocked for 10 minutes. Check wallet activity.')
+  const contacts=load('contacts')
+  const similar=contacts.some(({address})=>address!==to&&address.slice(0,6).toLowerCase()===to.slice(0,6).toLowerCase()&&address.slice(-4).toLowerCase()===to.slice(-4).toLowerCase())
+  check(!similar,'Possible address impersonation. This address resembles a saved contact. Verify the full address independently.')
+  check(recent.length<3,'Three transfers in ten minutes. Pause and verify activity before sending again.')
+  const alerts=[]
+  if(!contacts.some(c=>c.address===to))alerts.push('Unsaved recipient. Verify the entire address independently.')
+  if(BigInt(value)>=(unit==='ETH'?1000000000000000000n:1000000000n))alerts.push('Large payment. Verify amount and destination on a second channel.')
+  if(alerts.length)detail='Review carefully · '+alerts.join(' ')+'\n\n'+detail
+ }
  const [gas,rate]=await Promise.all([request('eth_estimateGas',[t]),request('eth_gasPrice')])
  guard(s)
  const approx=BigInt(gas)*BigInt(rate)
@@ -100,7 +113,7 @@ async function submit(s,name,t,detail,deadline=Infinity,bill=null){
  const hash=await request('eth_sendTransaction',[t])
  check(/^0x[0-9a-f]{64}$/i.test(hash),'Wallet did not return a transaction hash. Check wallet history before retrying.')
  if(a!==account||session!==s)return
- records.unshift({name,hash,bill,status:'Submitted',submitted:Date.now()});records=records.slice(0,30);save('transactions',records);activity()
+ records.unshift({name,hash,bill,payment,status:'Submitted',submitted:Date.now()});records=records.slice(0,30);save('transactions',records);activity()
  note('Submitted. Wait for confirmation before repeating or continuing.')
  return hash
 }
@@ -127,7 +140,7 @@ async function send(s){
  check(to!==account,'Enter another wallet address.')
  const code=await request('eth_getCode',[to,'latest'])
  guard(s);check(code==='0x','Direct sends support standard wallet addresses only. Contract recipients are disabled.')
- await submit(s,'Send '+unit,transfer(account,to,n,unit),'Send '+fmt(n,unit)+' on Base to\n'+to+'\nVerify this full address with the recipient.')
+ await submit(s,'Send '+unit,transfer(account,to,n,unit),'Send '+fmt(n,unit)+' on Base to\n'+to+'\nVerify this full address with the recipient.',Infinity,null,{to,unit,value:String(n)})
 }
 async function exchange(s){
  const input=v('unit'),out=input==='ETH'?'USDC':'ETH',n=amount(v('n'),input)
@@ -218,7 +231,7 @@ function paymentPanel(panel){
    check(to!==account,'You cannot pay yourself.')
    check(!records.some(r=>r.bill===ref&&r.status!=='Failed'),'A payment was submitted from this wallet. Verify your activity before taking any other action.')
    check(await request('eth_getCode',[to,'latest'])==='0x','Contract recipients are disabled.')
-   await submit(s,'Pay @'+b.name,transfer(account,to,n,'USDC'),b.description+'\n'+fmt(n,'USDC')+' on Base to\n'+to+'\nCheck for any previous payments to this invoice.',Infinity,ref)
+   await submit(s,'Pay @'+b.name,transfer(account,to,n,'USDC'),b.description+'\n'+fmt(n,'USDC')+' on Base to\n'+to+'\nCheck for any previous payments to this invoice.',Infinity,ref,{to,unit:'USDC',value:String(n)})
  })
 }
 window.addEventListener('hashchange',()=>{if(!busy){mode='Send';render()}})

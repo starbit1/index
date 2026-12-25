@@ -44,6 +44,7 @@ tab(1);assert.equal($('address').textContent,maker.address);assert.equal($('qr')
 $('n').value='0.01';click('makeRequest');await wait();assert($('copyPay'))
 tab(0);$('recipient').value=buyer.address;$('nickname').value='Recipient';click('keep');await wait();assert.equal($('contacts').options.length,2);$('n').value='0.001';click('send');await wait();click('cancel');await wait();assert.equal(sent.length,0)
 click('send');await confirm();assert.equal(sent[0].to,buyer.address)
+click('send');await wait();assert.equal(sent.length,1);assert.match($('message').textContent,/Duplicate transfer/)
 tab(2);$('n').value='0.001';click('exchange');await confirm();assert.equal(sent.length,2)
 tab(3);$('give').value='1.6';$('want').value='0.001';$('buyer').value=buyer.address;click('offer');await confirm()
 assert($('signed'),$('message').textContent);const code=$('signed').value

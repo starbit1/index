@@ -1,7 +1,7 @@
 starbit.family {
 	root * {$STARBIT_ROOT:/srv/starbit/dist}
 	@health path /healthz
-	respond @health "starbit-0.9.6" 200
+	respond @health "starbit-0.9.7" 200
 	@private path /admin.html /auth.html
 	header @private >Cache-Control "no-store"
 	encode gzip

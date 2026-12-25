@@ -12,7 +12,7 @@ check() {
 for url in http://$host/ https://www.$host/; do
  check "$(curl -sS --max-time 15 "$@" -o /dev/null -w '%{redirect_url}' "$url")" https://$host/ "$url redirect"
 done
-check "$(curl -fsS --max-time 15 "$@" https://$host/healthz)" starbit-0.9.6 "production origin"
+check "$(curl -fsS --max-time 15 "$@" https://$host/healthz)" starbit-0.9.7 "production origin"
 for f in index.html admin.html wallet.html nova.js auth.js; do
  check "$(curl -sS --max-time 15 "$@" -o /dev/null -w '%{http_code}' https://$host/$f)" 200 "$f"
 done

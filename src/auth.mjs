@@ -72,7 +72,7 @@ function openProfile(){
  if(user.otherDevices)dialog.append(text('p','New session detected on another device. Review your active sessions.','idwarn'))
  if(!user.address)dialog.append(option('Security & devices',security),option('Username & P2P',()=>location.href='members.html'))
  for(const [label,path] of [['STARBIT Lite','./#lite'],['STARBIT Pro','./#pro'],['STARBIT Business','business.html']])dialog.append(option(label,()=>{dialog.close();location.href=path}))
- if(user.admin)dialog.append(option('Admin dashboard',()=>location.href='admin.html'))
+ if(user.admin)dialog.append(text('p','Administrator · Authenticator verification required'),option('Admin dashboard',()=>location.href='admin.html'))
 }
 function detach(){
  clearTimeout(expiry)

@@ -16,5 +16,5 @@
   "devDependencies": {
     "jsdom": "^26.1.0"
   },
-  "version": "0.9.6"
+  "version": "0.9.7"
 }

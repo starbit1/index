@@ -52,7 +52,7 @@ function ask(value){
  }
  log.scrollTop=log.scrollHeight
 }
-for(const title of (location.pathname.endsWith('wallet.html')?['Wallet changes','Scam check','Request USDC']:['Market snapshot','Portfolio breakdown','Scam check','Explain RSI'])){
+for(const title of (location.pathname.endsWith('wallet.html')?['Wallet changes','Scam check','Request USDC']:['Market snapshot','Portfolio breakdown','24h drawdown','What if BTC drops 10%?','Scam check'])){
  const btn=create('button')
  btn.textContent=title
  btn.onclick=()=>ask(title)

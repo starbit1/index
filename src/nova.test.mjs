@@ -27,3 +27,8 @@ $('#nova').dispatchEvent(new w.Event('close'))
 assert.equal($('.prompt'),null)
 assert.equal(w.localStorage.length,0)
 console.log('Nova privacy, risk, DOM, market and allocation tests passed')
+c.markets[0].fresh=true
+c.markets[0].closes=[400,...Array(288).fill(300)]
+assert.match(answer('24h drawdown',c).text,/-25.00%/)
+assert.match(answer('What if BTC drops 10%?',c).text,/-7.50%/)
+assert.doesNotMatch(answer('What if BTC drops 10%?',{...c,hidden:true}).text,/USD/)

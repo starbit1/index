@@ -86,15 +86,20 @@ assert((await admin('admin')).events.some(e=>e.operation==='View evidence'))
 const handler=(await import('../community/main.js')).default
 const previous=globalThis.fetch
 try{
- for(const [labels,status,verified,uid,expected] of [
+ for(const [labels,status,verified,uid,expected,mfa=true,factors=['oauth2','totp'],sessionUser='operator'] of [
+   [['starbitAdmin'],true,true,'operator',400,false],
+   [['starbitAdmin'],true,true,'operator',400,true,['oauth2']],
+   [['starbitAdmin'],true,true,'operator',400,true,['oauth2','totp'],'other'],
    [[],true,true,'operator',400],[['starbitAdmin'],true,true,'operator',200],
    [['starbitAdmin'],false,true,'operator',400],[['starbitAdmin'],true,false,'operator',400],
    [['starbitAdmin'],true,true,'another',400],[['starbitAdminBackup'],true,true,'operator',400]
  ]){
-  globalThis.fetch=async url=>url.endsWith('/account')?Response.json({labels,status,emailVerification:verified,$id:uid}):url.includes('?')?Response.json({rows:[]}):new Response(null,{status:404})
+  globalThis.fetch=async url=>url.endsWith('/account')?Response.json({mfa,labels,status,emailVerification:verified,$id:uid}):url.endsWith('/sessions/current')?Response.json({userId:sessionUser,current:true,factors}):url.includes('?')?Response.json({rows:[]}):new Response(null,{status:404})
   const response=await handler({req:{headers:{'x-appwrite-user-id':'operator','x-appwrite-user-jwt':'fixture'},bodyJson:{action:'admin',admin:true,labels:['starbitAdmin']}},res:{json:(data,code=200)=>({data,code})},error:()=>{}})
   assert.equal(response.code,expected)
   if(expected===200)assert.deepEqual(response.data.people,[])
  }
 }finally{globalThis.fetch=previous}
 console.log('Verified-account admin label, unauthorized requests and account mismatch tests passed.')
+for(let i=0;i<2;i++)await assert.rejects(call('bob','send',{handle:'ana',text:'Guaranteed returns of 20% daily'}),/scam language/)
+assert.equal((await admin('admin')).events.filter(e=>e.operation==='Risk alert').length,1)

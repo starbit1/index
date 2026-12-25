@@ -32,11 +32,11 @@ function make(page){
  }finally{w.close()}
  const [a,q]=make('wallet.html')
  const rpc=[]
- a.fetch=async(url,opts)=>{const {method}=JSON.parse(opts.body);rpc.push(method);return Response.json({result:method==='eth_call'?'0xf4240':'0x15'})}
+ a.fetch=async(url,opts)=>{const {method}=JSON.parse(opts.body);rpc.push(method);return Response.json({id:1,result:method==='eth_chainId'?(url.includes('publicnode')?'0x2105':'0xa'):method==='eth_call'?'0xf4240':'0x15'})}
  a.eval(read('wallet.js'));q('#watch').value='invalid';q('#track').click();assert.equal(rpc.length,0)
  q('#watch').value='0x'+'12'.repeat(20);q('#alias').value='<b>my wallet</b>';q('#track').click();await tick()
  assert.equal(q('#usdcBal').textContent,'1.0 USDC');assert(!q('#savedList b'))
- assert.deepEqual(rpc,['eth_blockNumber','eth_getBalance','eth_call'])
+ assert.deepEqual(rpc,['eth_chainId','eth_chainId','eth_blockNumber','eth_getBalance','eth_call'])
  q('#privacy').click();assert.equal(q('#usdcBal').textContent,'••••')
  q('#savedList .plain').click();assert(!q('#savedList button'));a.close()
  const [m,d]=make('index.html')

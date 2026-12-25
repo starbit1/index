@@ -212,6 +212,11 @@ export async function run(user,p,db,admin=false){
  need(await allowed(p.handle),'Conversation unavailable.')
  const text=typeof p.text==='string'?p.text.normalize('NFKC').replace(/[\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g,''):null
  need(typeof text==='string'&&text.trim()&&text.length<=500&&!/([a-z0-9-]+\.[a-z]{2,}\b|https?:|www\.|\d[\d -]{7,}|0x[a-f\d]{16}|seed\s*phrase|recovery\s*phrase|private\s*key|whatsapp|telegram|one.time (code|password)|@[a-z0-9.-]+\.)/i.test(text),'No links, keys, payment details or long numbers in chat.')
+ if(/guaranteed?\s+(profit|return)|double your|\d+\s*%\s*(daily|weekly)|pay.{0,30}(unlock|release|withdraw)|send.{0,25}(otp|security code)|remote access/i.test(text.normalize('NFKC').replace(/[\u200b-\u200d\ufeff]/g,''))){
+   const k='f'+key(user+':'+Math.floor(Date.now()/3600000))
+   if(!await db.get(k))await put(k,'audit','-',{operation:'Risk alert',target:name,actor:'Message screening',result:'Blocked high-risk wording'})
+   need(false,'Possible scam language blocked. Never share codes or pay to release funds.')
+ }
  const last=(await list('chat',[eq('owner',user)]))[0]
  need(!last||Date.now()-Date.parse(last.$createdAt)>1500,'Wait a moment before sending again.')
  await put(id(),'chat',p.handle,{from:name,to:p.handle,text})
@@ -244,6 +249,15 @@ export default async ({req,res,error})=>{
  need(account.ok,'Complete account verification first.')
  const a=await account.json()
  need(a.$id===uid&&a.emailVerification&&a.status,'Verified email required.')
- return res.json(await run(uid,req.bodyJson,db,Array.isArray(a.labels)&&a.labels.includes("starbitAdmin")))
+ let privileged=false
+ if(['admin','caseEvidence','moderate'].includes(req.bodyJson?.action)){
+   need(Array.isArray(a.labels)&&a.labels.includes('starbitAdmin'),'Administrator access required.')
+   need(a.mfa===true,'Enable two-step verification under Profile → Security & devices. Then sign out and sign in again.')
+   const session=await fetch(process.env.APPWRITE_FUNCTION_API_ENDPOINT+'/account/sessions/current',{headers:{'X-Appwrite-Project':headers['X-Appwrite-Project'],'X-Appwrite-JWT':req.headers['x-appwrite-user-jwt']}})
+   const active=session.ok?await session.json():null
+   need(active?.userId===uid&&active.current===true&&Array.isArray(active.factors)&&active.factors.includes('totp'),'Sign out and sign in again using your authenticator to open the admin dashboard.')
+   privileged=true
+ }
+ return res.json(await run(uid,req.bodyJson,db,privileged))
  }catch(e){return res.json({error:e instanceof RequestError?e.message.slice(0,150):'Unable to complete request. Check details and retry.'},400)}
 }
