@@ -9,7 +9,7 @@ function on(id,fn){el(id).onclick=async e=>{const b=e.currentTarget;b.disabled=t
 async function call(...a){const g=generation,r=await app.community(...a);if(g!==generation)throw Error('Account changed.');return r}
 async function load(force=false){
  if(!force&&identity===app.id&&el('body').children.length)return
- el('reportDialog').close();generation++;screen='Listings';identity=app.id;me=null;items=[];msgs=[];partner='';say('')
+ el('reportDialog').close();generation++;screen=location.hash==='#profile'?'My profile':'Listings';identity=app.id;me=null;items=[];msgs=[];partner='';say('')
  if(!app.member){
  el('body').innerHTML='<section class=half><h2>Member access</h2><p>Use your verified Google account or passkey for listings, private conversations and a unique username. Local wallet profiles cannot publish.</p><button id=enter>Sign in</button></section>'
  on('enter',()=>{if(app.id)throw Error('Sign out of the local wallet profile first.');app.login()});return

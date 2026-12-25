@@ -44,20 +44,20 @@ function repaint(){
 }
 function statusLine(){
  const count=feeds.filter(f=>f.status==='Live').length
- return '<div class="feed '+(count===6?'good':'')+'"><span>● Kraken USD · '+(count===6?'Live':count?count+'/6 live':feeds[0].status==='Connecting'?'Connecting':'Feed unavailable')+'</span><button onclick="refresh()" aria-label="Refresh prices">↻ 30s</button></div>'
+ return '<div class="feed '+(count===6?'good':'')+'"><span>● Kraken USD · '+(count===6?'Live':count?count+'/6 live':feeds[0].status==='Connecting'?'Connecting':'Feed unavailable')+'</span><button data-sb="refresh" aria-label="Refresh prices">↻ 30s</button></div>'
 }
 function chart(i){
  const f=feeds[i]
  if(!f.rows.length)return '<span class=sub>—</span>'
  const v=f.rows.slice(-289).map(r=>r[4]),lo=Math.min(...v),span=Math.max(...v)-lo
  const pts=v.map((p,j)=> (j/2.88).toFixed(2)+','+(span?31-28*(p-lo)/span:17).toFixed(2)).join(' ')
- return `<button class=spark aria-label="Open ${coins[i][0]} chart" onclick="assetDetail(${i})"><svg width="100%" viewBox="0 0 100 34"><polyline points="${pts}" fill="none" stroke="${coins[i][3]>=0?'#009b86':'#df5363'}" stroke-width="1.5"/></svg></button>`
+ return `<button class=spark aria-label="Open ${coins[i][0]} chart" data-sb="asset-${i}"><svg width="100%" viewBox="0 0 100 34"><polyline points="${pts}" fill="none" stroke="${coins[i][3]>=0?'#009b86':'#df5363'}" stroke-width="1.5"/></svg></button>`
 }
 function chartPrice(p){return '$'+num(p*fx[state.fx],p<5?5:2)}
 function plot(i){
  const box=$('#plot'),f=feeds[i]
  box.dataset.index=i
- if(!f.rows.length){box.innerHTML='<p>Kraken · '+(f.status==='Connecting'?'Loading chart…':'Chart unavailable. Retrying automatically.')+'</p><button class=link onclick="refresh()">Refresh</button>';return}
+ if(!f.rows.length){box.innerHTML='<p>Kraken · '+(f.status==='Connecting'?'Loading chart…':'Chart unavailable. Retrying automatically.')+'</p><button class=link data-sb="refresh">Refresh</button>';return}
  const focused=document.activeElement?.id==="graph"
  const data=f.rows.slice(-hours*12),step=candles?hours===48?12:hours===24?6:1:1,series=[]
  for(let k=0;k<data.length;k+=step){
@@ -72,8 +72,8 @@ function plot(i){
  const line=series.map((a,j)=>x(j)+','+y(a[4])).join(' ')
  const bars=series.map(([,o,h,l,c],j)=>{const col=c>=o?'#009b86':'#df5363',w=300/series.length;return `<path stroke="${col}" d="M${x(j)} ${y(h)}V${y(l)}"/><rect fill="${col}" x="${x(j)-w/2}" y="${y(Math.max(o,c))}" width="${w}" height="${Math.max(1,Math.abs(y(c)-y(o)))}"/>`}).join('')
  box.innerHTML=`<div class=feed><b class="${f.status==='Live'?'pos':'neg'}">${streaming(i)?'● Streaming':f.status==='Live'?'● 5s updates':f.status} · Kraken</b><span>Updated ${clock(f.time)}</span></div>
- <div class=row><h2>${chartPrice(data.at(-1)[4])} ${state.fx}</h2><b style="color:${color}">${change>0?'+':''}${num(change)}%</b></div>
- <div class=tabs>${[1,6,24,48].map(t=>`<button class="${hours===t?'on':''}" onclick="hours=${t};plot(${i})">${t}H</button>`).join('')}<button style="margin-left:auto" onclick="candles=!candles;plot(${i})">${candles?'Line':'Candles'}</button></div>
+ <div class=row><h2>${chartPrice(data.at(-1)[4])} ${state.fx}</h2><b class="${change>=0?'pos':'neg'}">${change>0?'+':''}${num(change)}%</b></div>
+ <div class=tabs>${[1,6,24,48].map(t=>`<button class="${hours===t?'on':''}" data-sb="hours-${t}-${i}">${t}H</button>`).join('')}<button class=lineToggle data-sb="candles-${i}">${candles?'Line':'Candles'}</button></div>
  <div class=axis><span>Low ${chartPrice(lo)}</span><span>High ${chartPrice(hi)}</span></div>
  <svg id=graph viewBox="0 0 500 200" width="100%" tabindex="0" aria-label="Price chart. Use left and right arrows to inspect prices.">
  <defs><linearGradient id=fill x2="0" y2="1"><stop stop-color="${color}" stop-opacity=".22"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>

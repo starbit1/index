@@ -83,7 +83,7 @@ function review(title,summary){
  dlg.showModal();el('cancel').focus()
  })
 }
-async function submit(s,name,t,detail,deadline=Infinity){
+async function submit(s,name,t,detail,deadline=Infinity,bill=null){
  await verify(s);check(t.from===account,'Address changed.')
  const [gas,rate]=await Promise.all([request('eth_estimateGas',[t]),request('eth_gasPrice')])
  guard(s)
@@ -91,11 +91,16 @@ async function submit(s,name,t,detail,deadline=Infinity){
  const ok=await review(name,detail+'\n\nTransaction target\n'+t.to+'\nEstimated execution fee ≈ '+fmt(approx,'ETH')+' plus L1 data fees. Check final cost in your wallet.')
  if(!ok)return
  await verify(s);check(now()<deadline,'Quote or offer expired. Review again.')
+ if(bill){
+ const fresh=await invoice()
+ check(fresh.id===bill&&paymentRef()===bill,'Request changed.')
+ await verify(s)
+ }
  const a=account
  const hash=await request('eth_sendTransaction',[t])
  check(/^0x[0-9a-f]{64}$/i.test(hash),'Wallet did not return a transaction hash. Check wallet history before retrying.')
  if(a!==account||session!==s)return
- records.unshift({name,hash,status:'Submitted',submitted:Date.now()});records=records.slice(0,30);save('transactions',records);activity()
+ records.unshift({name,hash,bill,status:'Submitted',submitted:Date.now()});records=records.slice(0,30);save('transactions',records);activity()
  note('Submitted. Wait for confirmation before repeating or continuing.')
  return hash
 }
@@ -186,14 +191,47 @@ async function cancelOrder(s){
  await submit(s,'Cancel offer',tx(account,LOP,limit.encodeFunctionData('cancelOrder',[o.traits,o.hash])),describe(d)+'\nThe buyer can still fill until cancellation confirms.')
 }
 function copy(id,text){el(id).onclick=()=>run(async()=>{await navigator.clipboard.writeText(text);note('Copied. Check the pasted value before sharing.')})}
+const paymentRef=()=>location.hash.match(/^#bill=([a-f0-9]{32})$/)?.[1]
+async function invoice(){
+ const id=paymentRef()
+ check(id&&window.starbit?.member,'Sign in with your verified STARBIT account first.')
+ const b=await window.starbit.community('bill',{id})
+ check(b.id===id&&!b.mine&&b.status==='Open'&&Date.now()<b.expires,'This request cannot be paid.')
+ return b
+}
+function paymentPanel(panel){
+ panel.innerHTML='<h2>STARBIT Pay</h2><p>Sign in with the same STARBIT account, then load this request. Confirm the full address with the issuer. The invoice stays open until acknowledged, so check your activity first.</p><div id="paymentSummary" class="code"></div><button id="loadPayment">Load request</button><button id="signPayment" hidden>Review USDC payment</button><p><a id="invoiceLink">Return to invoice</a></p><a href="live.html">Standard transfer</a>'
+ const ref=paymentRef()
+ el('invoiceLink').href='business.html#bill='+ref
+ let current
+ action('loadPayment',async s=>{
+  const b=await invoice();guard(s)
+  check(b.id===ref&&panel.isConnected,'Request changed.')
+  current=b
+  el('paymentSummary').textContent='@'+b.name+' · '+b.description+'\n'+b.amount+' USDC on Base\n'+addr(b.address)
+  el('signPayment').hidden=false
+ })
+ action('signPayment',async s=>{
+   const b=await invoice();guard(s)
+   check(current&&b.id===ref&&current.address===b.address&&current.amount===b.amount,'Reload this request.')
+   const to=addr(b.address),n=amount(b.amount,'USDC')
+   check(to!==account,'You cannot pay yourself.')
+   check(!records.some(r=>r.bill===ref&&r.status!=='Failed'),'A payment was submitted from this wallet. Verify your activity before taking any other action.')
+   check(await request('eth_getCode',[to,'latest'])==='0x','Contract recipients are disabled.')
+   await submit(s,'Pay @'+b.name,transfer(account,to,n,'USDC'),b.description+'\n'+fmt(n,'USDC')+' on Base to\n'+to+'\nCheck for any previous payments to this invoice.',Infinity,ref)
+ })
+}
+window.addEventListener('hashchange',()=>{if(!busy){mode='Send';render()}})
+
 function render(){
  const panel=el('panel')
  el('tabs').innerHTML=['Send','Receive','Swap','P2P'].map(t=>'<button class="'+(mode===t?'active':'')+'">'+t+'</button>').join('')
  el('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(!busy){mode=b.textContent;note('');render()}})
  if(!account){
- const labels={Send:'Send ETH or native USDC to a standard wallet address on Base.',Receive:'Show your connected Base address and QR code.',Swap:'Exchange ETH and USDC through the Uniswap v3 pool on Base.',P2P:'Create or accept a 15-minute offer to exchange USDC for ETH directly with a specific buyer.'}
+ const labels={Send:paymentRef()?'Connect your signing wallet to review this STARBIT Pay invoice.':'Send ETH or native USDC to a standard wallet address on Base.',Receive:'Show your connected Base address and QR code.',Swap:'Exchange ETH and USDC through the Uniswap v3 pool on Base.',P2P:'Create or accept a 15-minute offer to exchange USDC for ETH directly with a specific buyer.'}
  panel.innerHTML='<h2>'+mode+' on Base</h2><p>'+labels[mode]+'</p><button id="start">Connect wallet</button>';el('start').onclick=()=>run(connect);return
  }
+ if(mode==='Send'&&paymentRef())return paymentPanel(panel)
  if(mode==='Send'){
  panel.innerHTML=unitPicker+'<label>Recipient wallet<input id="recipient" autocomplete="off" placeholder="0x…"></label>'+amountBox+'<button id="send">Review transfer</button>'
  recipientTools();action('send',send)

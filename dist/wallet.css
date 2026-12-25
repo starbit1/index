@@ -8,3 +8,4 @@
 #savedList small{display:block;font-weight:400}#connectBase,#track{width:100%;min-height:46px}
 #watchForm summary{margin-bottom:14px}#status:empty{display:none}
 @media(max-width:760px){.walletGrid{grid-template-columns:1fr;gap:0}.walletGrid .hero{padding:18px}#assets{grid-template-columns:1fr}#assets>div{display:flex;align-items:center;justify-content:space-between;gap:10px}.hero .row{flex-direction:row;align-items:center}.walletGrid button{min-height:44px}.walletGrid input{font-size:16px}}
+#network{width:auto;margin:0;min-width:122px}

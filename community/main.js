@@ -7,7 +7,7 @@ class RequestError extends Error {}
 function need(ok,why='Invalid request'){if(!ok)throw new RequestError(why)}
 const row=r=>JSON.parse(r.body)
 const eq=(attribute,value)=>({method:'equal',attribute,values:[value]})
-export async function run(user,p,db){
+export async function run(user,p,db,admin=false){
  need(user&&typeof user==='string'&&user.length<65,'Sign in with a verified account.')
  const own='u'+key(user),me=await db.get(own)
  const put=(k,kind,peer,data)=>db.add(k,{kind,owner:user,peer,body:JSON.stringify(data)})
@@ -17,6 +17,52 @@ export async function run(user,p,db){
  if(!record)return null
  const a=await db.get('u'+key(record.owner))
  return a&&row(a).handle===h?row(a):null
+ }
+ const list=async(kind,opts=[])=>db.list([eq('kind',kind),...opts,{method:'orderDesc',attribute:'$createdAt'},{method:'limit',values:[100]}])
+ if(['admin','moderate','caseEvidence'].includes(p.action)){
+   need(admin===true,'Administrator access required.')
+   if(p.action==='caseEvidence'){
+     need(typeof p.target==='string'&&/^r[a-f0-9]{30}$/.test(p.target))
+     const r=await db.get(p.target)
+     need(r?.kind==='case')
+     const info=row(r)
+     await put(id(),'audit','-',{target:p.target,operation:'View evidence',actor:me?row(me).handle:'Administrator',result:'Applied'})
+     return info.offer?{offer:info.offer}:{message:info.text}
+   }
+   if(p.action==='admin'){
+     const [people,cases,ads,interest,restrictions,events]=await Promise.all(['profile','case','ad','interest','suspension','audit'].map(k=>list(k)))
+     return {
+       people:people.map(r=>({handle:row(r).handle,linked:!!row(r).address,created:r.$createdAt})),
+       cases:cases.map(r=>({id:r.$id,subject:r.peer,reason:row(r).reason,status:row(r).status,time:r.$createdAt})),
+       offers:ads.filter(r=>row(r).expires>Date.now()).map(r=>({id:r.$id,...row(r)})),
+       interest:interest.map(r=>row(r).name),restricted:restrictions.map(r=>r.peer),
+       events:events.map(r=>({...row(r),time:r.$createdAt}))
+     }
+   }
+   const {operation,target}=p
+   need(typeof target==='string')
+   let apply
+   if(['In review','Resolved','Dismissed'].includes(operation)){
+     need(/^r[a-f0-9]{30}$/.test(target))
+     const r=await db.get(target)
+     need(r?.kind==='case'&&['Received','In review'].includes(row(r).status),'Case is no longer open.')
+     apply=()=>db.update(target,{body:JSON.stringify({...row(r),status:operation})})
+   }else if(operation==='Remove listing'){
+     need(/^[a-f0-9]{32}$/.test(target)&&(await db.get(target))?.kind==='ad')
+     apply=()=>db.remove(target)
+   }else{
+     need(['Restrict','Restore'].includes(operation)&&valid(target))
+     const alias=await db.get('h'+target)
+     need(alias?.kind==='alias'&&alias.owner!==user&&await publicProfile(target),'Invalid target.')
+     const k='s'+key(alias.owner),r=await db.get(k)
+     need(operation==='Restrict'?!r:r?.kind==='suspension','Refresh this member’s status.')
+     apply=()=>operation==='Restrict'?put(k,'suspension',target,{}):db.remove(k)
+   }
+   const log=id(),event={target,operation,actor:me?row(me).handle:'Administrator'}
+   await put(log,'audit','-',{...event,result:'Requested'})
+   await apply()
+   await db.update(log,{body:JSON.stringify({...event,result:'Applied'})})
+   return {ok:true}
  }
  if(p.action==='me')return me?row(me):{}
  if(p.action==='claim'){
@@ -51,7 +97,6 @@ export async function run(user,p,db){
  await db.update(own,{body:JSON.stringify(data)});return data
  }
  if(p.action==='unlink'){await db.update(own,{body:JSON.stringify({handle:name})});return {handle:name}}
- const list=async(kind,opts=[])=>db.list([eq('kind',kind),...opts,{method:'orderDesc',attribute:'$createdAt'},{method:'limit',values:[100]}])
  // Trust decisions and case outcomes are restricted to the operator console.
  const blocked=async(from,to)=>!!await db.get('b'+key(from+':'+to))
  const allowed=async h=>!await blocked(name,h)&&!await blocked(h,name)
@@ -108,9 +153,44 @@ export async function run(user,p,db){
    }
    return {id:k}
  }
- if(['publish','send'].includes(p.action)){
+ if(['publish','send','issue'].includes(p.action)){
    const restriction=await db.get('s'+key(user))
    need(!restriction||restriction.kind!=='suspension','Marketplace access restricted.')
+ }
+ if(p.action==='issue'){
+   const {amount,description}=p,recipient=p.recipient||'-'
+   need(profile.address,'Link your receiving wallet in My profile first.')
+   need(typeof amount==='string'&&/^\d{1,7}(\.\d{1,6})?$/.test(amount)&&Number(amount)>0,'Enter a positive amount with up to 6 decimal places.')
+   need(typeof description==='string'&&/^[\p{L}\p{N} .,'&()#-]{1,64}$/u.test(description)&&description.trim()&&!/(www\.|\d[ -]?\d{7}|[a-z0-9-]+\.[a-z]{2,}\b)/i.test(description),'Use a short description without links or sensitive information.')
+   if(recipient!=='-')need(recipient!==name&&valid(recipient)&&await publicProfile(recipient)&&await allowed(recipient),'Recipient unavailable.')
+   const recent=await list('invoice',[eq('owner',user)])
+   need(recent.filter(r=>r.owner===user&&Date.parse(r.$createdAt)>Date.now()-3600000).length<30,'Hourly request limit reached.')
+   const billId=id()
+   await put(billId,'invoice',recipient,{name,amount,description,address:profile.address,expires:Date.now()+7*86400000})
+   return {id:billId}
+ }
+ if(['bill','finishBill','bills'].includes(p.action)){
+   const view=(r,end)=>({id:r.$id,...row(r),time:r.$createdAt,recipient:r.peer,mine:r.owner===user,
+     status:end?row(end).status:row(r).expires<Date.now()?'Expired':'Open',closed:end?.$createdAt})
+   if(p.action==='bills'){
+     const scope={method:'or',values:[eq('owner',user),eq('peer',name)]}
+     const records=(await list('invoice',[scope])).filter(r=>r.owner===user||r.peer===name)
+     const ends=records.length?await db.list([eq('kind','billEnd'),{method:'equal',attribute:'$id',values:records.map(r=>'e'+r.$id)},{method:'limit',values:[100]}]):[]
+     return {items:records.map(r=>view(r,ends.find(e=>e.$id==='e'+r.$id)))}
+   }
+   need(typeof p.id==='string'&&/^[a-f0-9]{32}$/.test(p.id))
+   const r=await db.get(p.id)
+   need(r?.kind==='invoice'&&(r.owner===user||r.peer===name||r.peer==='-'),'Request unavailable.')
+   const bill=view(r,await db.get('e'+p.id))
+   if(p.action==='finishBill'){
+     need(bill.mine&&bill.status==='Open'&&['Void','Acknowledged'].includes(p.status),'Only the issuer can close an open request.')
+     await put('e'+p.id,'billEnd',r.peer,{status:p.status})
+     return {ok:true}
+   }
+   if(!bill.mine&&bill.status==='Open'){
+     need(await allowed(bill.name)&&!(await db.get('s'+key(r.owner)))&&(await publicProfile(bill.name))?.address===bill.address,'This payment address is no longer available.')
+   }
+   return bill
  }
  if(p.action==='publish'){
  const {side,amount,price,currency,country}=p
@@ -164,6 +244,6 @@ export default async ({req,res,error})=>{
  need(account.ok,'Complete account verification first.')
  const a=await account.json()
  need(a.$id===uid&&a.emailVerification&&a.status,'Verified email required.')
- return res.json(await run(uid,req.bodyJson,db))
+ return res.json(await run(uid,req.bodyJson,db,Array.isArray(a.labels)&&a.labels.includes("starbit-admin")))
  }catch(e){return res.json({error:e instanceof RequestError?e.message.slice(0,150):'Unable to complete request. Check details and retry.'},400)}
 }

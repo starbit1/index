@@ -43,7 +43,7 @@ function login(){
  try{
  const state=hexlify(randomBytes(24)),success=new URL('auth.html',root)
  success.searchParams.set('request',state)
- store.setItem(googleState,JSON.stringify({state,time:Date.now(),page:location.pathname.split('/').pop()}))
+ store.setItem(googleState,JSON.stringify({state,time:Date.now(),page:location.pathname.split('/').pop(),hash:location.hash}))
  api.createOAuth2Token({provider:OAuthProvider.Google,success:success.href,failure:new URL('auth.html?failed=1',root).href})
  }catch{warn('Enable browser storage and try again.')}
  },'idaction google')
@@ -54,13 +54,25 @@ function login(){
 }
 function openProfile(){
  if(!user)return login()
- panel('My profile');dialog.append(profile(user))
+ panel('My profile')
+ const banner=text('div','','bannerProfile')
+ const k='starbit.cover.'+user.id
+ let theme='Coast'
+ try{theme=localStorage.getItem(k)||theme}catch{}
+ const choose=document.createElement('select');choose.setAttribute('aria-label','Profile cover')
+ for(const style of ['Coast','Reef','Dusk'])choose.add(new Option(style,style))
+ if(['Coast','Reef','Dusk'].includes(theme))choose.value=theme
+ banner.dataset.cover=choose.value
+ choose.onchange=()=>{banner.dataset.cover=choose.value;try{localStorage.setItem(k,choose.value)}catch{}}
+ banner.append(profile(user),choose);dialog.append(banner)
  if(user.email)dialog.append(text('p',user.email,'idemail'))
  if(user.address)dialog.append(text('p',user.address,'idemail'))
  dialog.append(text('p',user.address?'Verified in this tab only. Sign in again when the session expires.':'Signed in with Appwrite. Your email is visible only inside this profile.'))
  dialog.append(button('Sign out',logout,'idaction'))
  if(user.otherDevices)dialog.append(text('p','New session detected on another device. Review your active sessions.','idwarn'))
  if(!user.address)dialog.append(option('Security & devices',security),option('Username & P2P',()=>location.href='members.html'))
+ for(const [label,path] of [['STARBIT Lite','./#lite'],['STARBIT Pro','./#pro'],['STARBIT Business','business.html']])dialog.append(option(label,()=>{dialog.close();location.href=path}))
+ if(user.admin)dialog.append(option('Admin dashboard',()=>location.href='admin.html'))
 }
 function detach(){
  clearTimeout(expiry)
@@ -111,7 +123,7 @@ async function googleProfile(){
  const ticket=epoch
  const a=await api.get()
  if(ticket!==epoch)return
- const p={id:'google-'+a.$id,name:a.name||'STARBIT member',email:a.email,type:'Member · STARBIT'}
+ const p={admin:Array.isArray(a.labels)&&a.labels.includes('starbit-admin'),id:'google-'+a.$id,name:a.name||'STARBIT member',email:a.email,type:'Member · STARBIT'}
  setUser(p)
  watchSessions(p)
  try{
@@ -141,7 +153,9 @@ async function callback(){
  const fallback=res.headers.get('X-Fallback-Cookies');if(fallback)localStorage.setItem('cookieFallback',fallback)
  }
  store.removeItem(walletKey)
- location.replace(new URL(['members.html','live.html','wallet.html'].includes(flow.page)?flow.page:'./',root).href)
+ const back=new URL(['members.html','live.html','wallet.html','admin.html','business.html'].includes(flow.page)?flow.page:'./',root)
+ if(/^#(lite|pro|receive|swap|bill=[a-f0-9]{32})$/.test(flow.hash))back.hash=flow.hash
+ location.replace(back.href)
 }
 async function init(){
  if(!mount){try{await callback()}catch{$('result').textContent='Google sign-in was cancelled or could not finish. Return to STARBIT and try again.'}return}

@@ -1,11 +1,11 @@
 let advanced=false,depthTimer,priceTimer,updateTime=0
 function desk(){
- return `<section class="desk"><div class="row"><h2>Chart tools</h2><button class=link onclick="toggleAdvanced()">${advanced?'STARBIT chart':'TradingView ↗'}</button></div>
+ return `<section class="desk"><div class="row"><h2>Chart tools</h2><button class=link data-sb="advanced">${advanced?'STARBIT chart':'TradingView ↗'}</button></div>
  <div id=technical></div><div id=widget></div>
  <div class=orders><div><h3>Price alerts & paper orders</h3><p>USD triggers use Kraken while STARBIT is open and visible. Simulated orders use your demo USDC balance at $1. Funds are checked at execution.</p>
- <label>Action<select id=strategy class=field onchange="syncStrategy()"><option>Alert above</option><option>Alert below</option>${selected===5?'':'<option>Limit buy</option><option>Limit sell</option><option>Stop loss</option>'}</select></label>
+ <label>Action<select id=strategy class=field data-field="strategy"><option>Alert above</option><option>Alert below</option>${selected===5?'':'<option>Limit buy</option><option>Limit sell</option><option>Stop loss</option>'}</select></label>
  <label>Trigger price · USD<input id=trigger type=number min=0 step=any placeholder="0.00"></label>
- <label id=sizeLabel hidden>Quantity · ${coins[selected][0]}<input id=size type=number min=0 step=any></label><button class=cta onclick="placeRule()">Save trigger</button><p id=ruleNotice role=status></p><div id=rules></div></div>
+ <label id=sizeLabel hidden>Quantity · ${coins[selected][0]}<input id=size type=number min=0 step=any></label><button class=cta data-sb="rule">Save trigger</button><p id=ruleNotice role=status></p><div id=rules></div></div>
  <div><h3>Kraken order book</h3><p id=depthTime>Loading market depth…</p><div id=depth></div></div></div></section>`
 }
 function mountDesk(){
@@ -14,12 +14,12 @@ function mountDesk(){
  if(advanced)widget()
  drawRules();indicators();book();depthTimer=setInterval(book,15000)
 }
-function toggleAdvanced(){advanced=!advanced;renderView();(advanced?$('#widget'):$('#plot')).scrollIntoView({block:'center'})}
+function toggleAdvanced(){advanced=!advanced;renderView();(advanced?$('#widget'):$('#plot'))?.scrollIntoView({block:'center'})}
 function widget(){
  const sym='KRAKEN:'+coins[selected][0]+'USD',link='https://www.tradingview.com/chart/?symbol='+encodeURIComponent(sym)
  const frame=document.createElement('iframe')
  frame.title='TradingView '+sym;frame.referrerPolicy='no-referrer'
- frame.src='https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#'+encodeURIComponent(JSON.stringify({autosize:true,width:'100%',height:'100%',symbol:sym,interval:'15',timezone:'America/Grenada',theme:'light',style:'1',allow_symbol_change:false,hide_side_toolbar:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com',utm_source:location.hostname,utm_medium:'widget_new',utm_campaign:'advanced-chart'}))
+ frame.src='https://www.tradingview-widget.com/embed-widget/advanced-chart/?locale=en#'+encodeURIComponent(JSON.stringify({autosize:true,width:'100%',height:'100%',symbol:sym,interval:'15',timezone:'America/Grenada',theme:document.documentElement.dataset.theme==='Light'?'light':'dark',style:'1',allow_symbol_change:false,hide_side_toolbar:false,studies:['STD;RSI'],support_host:'https://www.tradingview.com',utm_source:location.hostname,utm_medium:'widget_new',utm_campaign:'advanced-chart'}))
  $('#widget').innerHTML='<p>TradingView · USD · <a target="_blank" rel="noopener" href="'+link+'">Open full chart ↗</a></p>'
  $('#widget').append(frame)
 }
@@ -34,7 +34,9 @@ function indicators(){
  loss=loss*(i>14?13/14:1)+Math.max(-delta,0)/14
  }
  const rsi=gain+loss?100*gain/(gain+loss):50
- $('#technical').textContent='5 min · SMA 20  '+chartPrice(average)+' '+state.fx+'   /   RSI 14  '+num(rsi)+'   /   '+(feeds[selected].status==='Live'?'Kraken':'Delayed')
+ const ema=period=>vals.slice(1).reduce((m,v)=>m+(v-m)*2/(period+1),vals[0])
+ const macd=ema(12)-ema(26)
+ $('#technical').textContent='5 min · SMA 20  '+chartPrice(average)+' '+state.fx+'   /   RSI 14  '+num(rsi)+'   /   EMA 12 '+chartPrice(ema(12))+'   /   MACD '+num(macd*fx[state.fx],4)+'   /   '+(feeds[selected].status==='Live'?'Kraken':'Delayed')
 }
 async function book(){
  if(page!==5||!$('#depth')){clearInterval(depthTimer);return}
@@ -51,11 +53,12 @@ async function book(){
  const total=list.reduce((s,x)=>s+Number(x[1]),0)
  return list.slice(0,7).map(([p,n])=>{
  volume+=Number(n)
- return `<div class="level ${side}" style="--width:${100*volume/total}%"><b>${num(+p,d)}</b><span>${num(+n,4)}</span></div>`
+ return `<div class="level ${side}" data-width="${100*volume/total}"><b>${num(+p,d)}</b><span>${num(+n,4)}</span></div>`
  }).join('')
  }
  if(!box.isConnected)return
  box.innerHTML='<div class="row muted">Price · USD <span>Size · '+coins[i][0]+'</span></div>'+render(asks,'ask')+'<p>Spread $'+num(asks[0][0]-bids[0][0],d)+'</p>'+render(bids,'bid')
+ box.querySelectorAll('[data-width]').forEach(b=>b.style.setProperty('--width',Math.max(0,Math.min(100,+b.dataset.width))+'%'))
  $('#depthTime').textContent='Asks and bids · '+clock(Date.now())+' · 15s refresh'
  }catch{if(box.isConnected){box.textContent='';$('#depthTime').textContent='Depth unavailable. Retrying automatically.'}}
 }
@@ -102,6 +105,7 @@ function evaluateRules(){
  state.history.unshift({title,amount,time:new Date().toLocaleString()});reports.push(title+' '+amount);return false
  })
  if(!reports.length)return
+ globalThis.sb?.notify(reports.join(' · '))
  save();drawRules()
  let toast=document.getElementById('priceToast')
  if(!toast){toast=document.createElement('button');toast.id='priceToast';toast.onclick=()=>{toast.remove();go(4)};document.body.append(toast)}

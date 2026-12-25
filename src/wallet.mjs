@@ -1,5 +1,12 @@
 import {addr,token,USDC,fmt} from './protocol.mjs'
 const el=id=>document.getElementById(id)
+const networks={
+ base:{url:'https://mainnet.base.org',explorer:'https://basescan.org',token:USDC},
+ op:{url:'https://mainnet.optimism.io',explorer:'https://optimistic.etherscan.io',token:'0x0b2C639c533813f4Aa9D7837CAf62653d097Ff85'}
+}
+const net=()=>networks[el('network').value]
+const historyKey=(network,address)=>'starbit.samples.'+network+'.'+address
+let samples=[]
 const key='starbit.watch.v1'
 let entries=[],selected='',serial=0,bals=[],hidden=false
 const text=(id,value)=>el(id).textContent=value
@@ -14,6 +21,7 @@ function render(){
   remove.textContent='Remove';remove.className='plain';remove.setAttribute('aria-label','Remove '+name)
   remove.onclick=()=>{
    if(!confirm('Remove this watch-only address from this browser?'))return
+   for(const k of Object.keys(networks))try{localStorage.removeItem(historyKey(k,address))}catch{}
    entries=entries.filter(e=>e.address!==address);save()
    if(selected===address)select('');else render()
   }
@@ -21,34 +29,53 @@ function render(){
  }
 }
 function save(){try{localStorage.setItem(key,JSON.stringify(entries))}catch{notice('Storage is unavailable. Changes may not persist.')}}
+el('network').onchange=()=>select(selected)
 function balances(){
+ el('analytics').hidden=hidden||!samples.length
+ el('series').replaceChildren();text('delta','')
+ if(!hidden&&samples.length){
+ const a=samples[0],b=samples.at(-1)
+ text('delta',samples.length===1?'First snapshot recorded. Refresh after a minute to compare balances.':'Since '+new Date(a.date).toLocaleString()+' · '+(b.eth-a.eth).toFixed(6)+' ETH / '+(b.usdc-a.usdc).toFixed(2)+' USDC')
+ for(const field of ['eth','usdc']){
+ const values=samples.map(x=>x[field]),min=Math.min(...values),max=Math.max(...values)
+ const pts=values.map((x,i)=>[4+292*i/Math.max(1,values.length-1),max===min?26:47-40*(x-min)/(max-min)].join(',')).join(' ')
+ if(values.length>1)el('series').insertAdjacentHTML('beforeend','<b>'+field.toUpperCase()+'</b><svg viewBox="0 0 300 54" width="100%" aria-label="Balance over time"><polyline points="'+pts+'" stroke="#0ab693" stroke-width="2" fill="none"/></svg>')
+ }
+ }
+
  text('privacy',hidden?'Show balances':'Hide balances')
  text('ethBal',hidden?'••••':bals[0]||'— ETH')
  text('usdcBal',hidden?'••••':bals[1]||'— USDC')
 }
 async function rpc(method,params){
- const response=await fetch('https://mainnet.base.org',{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(12000)})
+ const response=await fetch(net().url,{method:'POST',credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json'},body:JSON.stringify({jsonrpc:'2.0',id:1,method,params}),signal:AbortSignal.timeout(12000)})
  const {result}=await response.json()
  if(!response.ok||typeof result!=='string'||!/^0x[0-9a-f]+$/i.test(result))throw Error()
  return BigInt(result)
 }
 async function select(address){
  const turn=++serial
- selected=address;bals=[];render();balances()
+ selected=address;samples=[];bals=[];render();balances()
  el('history').hidden=!address;el('reload').disabled=true
  text('label',entries.find(e=>e.address===address)?.name||'Your Base portfolio')
  text('publicAddress',address||'Connect a wallet or track a public address.')
  text('stamp',address?'Checking Base…':'No address selected')
  if(!address)return
- el('scan').href='https://basescan.org/address/'+address
+ el('scan').href=net().explorer+'/address/'+address
  try{
   const block='0x'+(await rpc('eth_blockNumber',[])).toString(16)
   if(turn!==serial)return
-  const [eth,usdc]=await Promise.all([rpc('eth_getBalance',[address,block]),rpc('eth_call',[{to:USDC,data:token.encodeFunctionData('balanceOf',[address])},block])])
+  const [eth,usdc]=await Promise.all([rpc('eth_getBalance',[address,block]),rpc('eth_call',[{to:net().token,data:token.encodeFunctionData('balanceOf',[address])},block])])
   if(turn!==serial)return
+  const k=historyKey(el('network').value,address)
+  try{samples=JSON.parse(localStorage.getItem(k)||'[]').filter(x=>[x.eth,x.usdc,x.date].every(Number.isFinite)).slice(-29)}catch{samples=[]}
+  const sample={eth:Number(eth)/1e18,usdc:Number(usdc)/1e6,date:Date.now()}
+  if(samples.length&&samples.at(-1).date>sample.date-60000)samples.pop()
+  samples.push(sample)
+  try{localStorage.setItem(k,JSON.stringify(samples))}catch{}
   bals=[fmt(eth,'ETH'),fmt(usdc,'USDC')];balances()
   text('stamp','Watch only · Block '+BigInt(block))
- }catch{if(turn===serial)text('stamp','Balances unavailable. Retry or check BaseScan.')}
+ }catch{if(turn===serial)text('stamp','Balances unavailable. Retry or check the explorer.')}
  finally{if(turn===serial)el('reload').disabled=false}
 }
 function add(raw,name){

@@ -1,5 +1,5 @@
 const starMenu=(()=>{
- const labels=['Overview','Markets','Trade','Demo wallet','Activity','Charts','P2P','Wallet']
+ const labels=['Overview','Markets','Trade','Demo wallet','Activity','Charts','P2P','Wallet','Pay']
  const defaults=[0,1,5,6,7],key='starbit.menu.v1'
  let pins=[...defaults]
  try{
@@ -11,7 +11,8 @@ const starMenu=(()=>{
  }
  function visit(n){
   if(modal.open)modal.close()
-  if(n===7)location.href='wallet.html'
+  if(n===8)location.href='business.html'
+  else if(n===7)location.href='wallet.html'
   else if(n===6)location.href='members.html'
   else go(n)
  }
@@ -24,6 +25,7 @@ const starMenu=(()=>{
   })
   const more=button('More',openMenu)
   if(!pins.includes(page))more.className='on'
+  for(const b of [...buttons,more])if(window.sb)b.insertAdjacentHTML('afterbegin',sb.glyph(b.textContent))
   nav.replaceChildren(...buttons,more)
  }
  function openMenu(){

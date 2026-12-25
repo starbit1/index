@@ -48,5 +48,13 @@ tab(2);$('n').value='0.001';click('exchange');await confirm();assert.equal(sent.
 tab(3);$('give').value='1.6';$('want').value='0.001';$('buyer').value=buyer.address;click('offer');await confirm()
 assert($('signed'),$('message').textContent);const code=$('signed').value
 events.accountsChanged();user=buyer;click('connect');await wait();$('code').value=code;click('accept');await confirm();assert.equal(sent.length,3)
+const bill={id:'f'.repeat(32),status:'Open',address:maker.address,name:'ana',amount:'12.5',description:'Tour',expires:Date.now()+50000}
+w.starbit={member:true,community:async()=>({...bill})}
+w.location.hash='bill='+bill.id;await wait()
+click('loadPayment');await wait();assert($('paymentSummary').textContent.includes(maker.address))
+click('signPayment');await wait();bill.status='Void';click('confirm');await wait();assert.equal(sent.length,3)
+bill.status='Open';click('signPayment');await confirm();assert.equal(sent.length,4);assert(sent[3].data.includes(maker.address.slice(2).toLowerCase()))
+click('signPayment');await wait();assert.equal(sent.length,4);assert.match($('message').textContent,/submitted/)
+console.log('Invoice review, invalidation during confirmation, USDC transfer and repeat warning passed')
 console.log('mock wallet passed: QR, cancelled send, submitted send, swap, offer signing and acceptance by another account');w.close()
 })().catch(e=>{console.error(e,$('message').textContent);w.close();process.exitCode=1})

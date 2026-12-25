@@ -5,13 +5,11 @@ function assetDetail(i){
 }
 function renderView(){
  const c=coins[selected],fav=state.stars.includes(selected)
- $('main').innerHTML=`<div class=row><h1>Chart View</h1><button class=demo onclick="profile()">Demo mode</button></div>
- <div class="grid chartgrid"><section><div class=row><div class=asset>${asset(selected)}<button class=star aria-label="Toggle watchlist" aria-pressed="${fav}" onclick="toggleStar()">${fav?'★':'☆'}</button></div>
- <select class=currency aria-label="Chart market" onchange="assetDetail(+value)">${coins.map(([ticker],i)=>`<option value="${i}" ${i===selected?'selected':''}>${ticker}/USD</option>`).join('')}</select></div>
- <div id=plot></div></section>
- <aside><section><div class=row><h2>Markets</h2><small>24h · ${state.fx}</small></div><div id=pairs></div></section>
- <section><div class=row><b>Demo balance</b><b>${hide?'••••':qty(state.qty[selected])} ${c[0]}</b></div><button class=cta onclick="openOrder(0,selected)">Trade ${c[0]}</button></section></aside></div>
- ${desk()}<footer>Kraken USD markets · Local conversions are estimates · Simulated trades and balances</footer>`
+ $('main').innerHTML=studio.head('Trading desk','pro')+'<div class=row id=pairBar><div class=asset>'+asset(selected)+'<button class=star aria-label="Toggle watchlist" aria-pressed="'+fav+'" data-sb="star">'+(fav?'★':'☆')+'</button></div><select class=currency aria-label="Chart market" data-field="market">'+coins.map(([ticker],i)=>'<option value="'+i+'" '+(i===selected?'selected':'')+'>'+ticker+'/USD</option>').join('')+'</select><button class=proTrade data-sb="order">Trade '+c[0]+'</button></div><div class="widgetGrid chartgrid"></div><footer>Kraken USD markets · Local conversions are estimates · Simulated trades and balances</footer>'
+ studio.organize('pro',[
+ '<section><div class=row><h2>Chart View</h2><small>'+c[0]+' / USD</small></div><div id=plot></div></section>',
+ '<section><div class=row><h2>Markets</h2><small>24h · '+state.fx+'</small></div><div id=pairs></div><div class="row balanceRow"><b>Demo balance</b><b>'+(hide?'••••':qty(state.qty[selected]))+' '+c[0]+'</b></div></section>',
+ desk()])
  updateView();mountDesk()
 }
 function toggleStar(){
@@ -19,9 +17,10 @@ function toggleStar(){
  save();renderView()
 }
 function updateView(){
- if(page!==5||!$('#pairs'))return
- $('#pairs').innerHTML=coins.map((c,i)=>`<button class="pair ${i===selected?'chosen':''}" onclick="assetDetail(${i})"><span class=asset><span class=coin style="background:${c[4]}">${c[5]}</span>${c[0]}</span><span>${feeds[i].rows.length?chartPrice(c[2]):'—'}<small class="${c[3]>=0?'pos':'neg'}">${feeds[i].status==='Live'?(c[3]>0?'+':'')+num(c[3])+'%':feeds[i].status}</small></span></button>`).join('')
- plot(selected);indicators()
+ if(page!==5)return
+ if($('#pairs'))
+ $('#pairs').innerHTML=coins.map((c,i)=>`<button class="pair ${i===selected?'chosen':''}" data-sb="asset-${i}"><span class=asset><span class=coin data-color="${i}">${c[5]}</span>${c[0]}</span><span>${feeds[i].rows.length?chartPrice(c[2]):'—'}<small class="${c[3]>=0?'pos':'neg'}">${feeds[i].status==='Live'?(c[3]>0?'+':'')+num(c[3])+'%':feeds[i].status}</small></span></button>`).join('')
+ if($('#plot'))plot(selected);indicators()
 }
 function streaming(i){return socket?.readyState===1&&socket.active===i&&Date.now()-beat<12000&&feeds[i].status==='Live'}
 function stopStream(){
