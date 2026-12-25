@@ -27,3 +27,24 @@ The member service is in community/. It uses an Appwrite Node 22 function, verif
 Charts include TradingView in an isolated cross-origin frame, Kraken order book data, SMA and RSI. Paper orders and alerts use USD triggers in the visible browser session only. Paper orders assume USDC at par, do not reserve funds, and check the available demo balance at execution. These are not live exchange orders. Keep one tab active.
 
 Run npm run test:release for local checks. Use two independent verified accounts to test authentication, two-step sign-in, passkeys, member messaging, permissions and wallet links before production use. No independent security audit or regulated financial approval is claimed.
+
+## 0.9.0 beta • STARBIT Wallet and Safety
+
+The primary URL is https://starbit.family/. More → Customize menu saves one to five dashboard shortcuts per browser. Restore defaults resets only the shortcuts. The former paper wallet is labeled Demo wallet in More.
+
+The companion at /wallet.html stores up to twelve labeled public Base addresses on this browser. All users of the same browser profile can see them, even after logout. Remove addresses on shared devices. Selecting an address discloses it to the Base RPC endpoint and queries ETH and native USDC at the same block. It cannot sign. Send, Receive and Swap open /live.html with a separate provider-selected account. Always compare the address in the signing wallet. Never enter secrets into STARBIT. No private keys are generated or stored by this release.
+
+## Operator workflow
+
+In the dedicated STARBIT Appwrite console, use the private community table. Only designated operators should have console access. Filter by kind equal to case. Each report preserves one message or listing, reporter ID, subject handle and case reference. Actions on the listing do not remove the snapshot. Review only the evidence relevant to the case. Update only the status in the row body to In review, Resolved or Dismissed. Keep an audit record outside the user-visible case. No funds can be released or recovered through this workflow. Reports are not monitored automatically.
+
+A block hides conversations and listings in both directions. The service checks each new message against both block records. Text filtering and limits are supplemental only. An interest row expresses merchant interest only. An identity decision requires a trusted review row with matching owner and an unexpired decision. No provider is connected and no document uploads are enabled. Do not manually mark users approved without a verification process.
+
+## Production readiness • pending
+
+- Keep marketplace settlement disabled. The training exercise makes no financial calls. Existing signed Base wallet operations remain separate and involve real assets.
+- Obtain a jurisdiction-specific assessment before public commercial launch. Start with Grenada's regulator at https://www.garfin.gd/index.php/regulated-sectors/virtual-asset-service-providers and record which activities and territories are covered.
+- Select identity, payment, custody and escrow providers, establish agreements, review data retention, transfer controls, screening, appeals and incident handling. Test signed provider notifications, duplicates, expiry, reconciliation and outage recovery with sandbox accounts before enabling any deposits.
+- Obtain independent wallet, contract, authentication and infrastructure reviews. Exercise two real verified test accounts and passkeys on separate devices. Check session revocation, account switching and dispute isolation. No real assets are needed.
+- GitHub Pages is a demo host. Move to a host permitting the reviewed business model before commercial use. Replace the public demo RPC with a production endpoint and update the wallet connection policy. Only expose dist/. An example for a separately provisioned Caddy server is in ops/Caddyfile. Test configuration and certificates before DNS cutover. Preserve the current host for rollback. Never log OAuth callback query strings.
+- Verify HTTP returns a redirect at the host, HTTPS serves all routes, and cross-origin requests match the canonical Appwrite platform. The JavaScript redirect supplements host enforcement. Test sign-in and sign-out again after migration. Never change DNS without a functioning target.

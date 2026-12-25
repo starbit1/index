@@ -3,7 +3,7 @@ const {Wallet,getBytes}=require('ethers')
 const wait=()=>new Promise(r=>setTimeout(r,80))
 const wallet=Wallet.createRandom(),events={}
 function setup(google=false){
- const dom=new JSDOM(fs.readFileSync('dist/index.html','utf8'),{url:'https://starbit1.github.io/index/',runScripts:'outside-only'})
+ const dom=new JSDOM(fs.readFileSync('dist/index.html','utf8'),{url:'https://starbit.family/',runScripts:'outside-only'})
  const w=dom.window
  Object.assign(w,{TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,DataView,Response,Request,Headers})
  w.HTMLDialogElement.prototype.showModal=function(){this.open=true}

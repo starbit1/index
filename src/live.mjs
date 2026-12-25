@@ -2,7 +2,7 @@ import QR from 'qrcode'
 import {getAddress,formatUnits} from 'ethers'
 import {USDC,LOP,ROUTER,QUOTER,token,limit,now,check,addr,amount,fmt,tx,transfer,quote,swap,order,make,fill} from './protocol.mjs'
 const $=s=>document.querySelector(s),el=id=>document.getElementById(id),v=id=>el(id).value.trim()
-let wallet,account,session=0,busy=false,mode='Send',records=[],offered=null,connected=false
+let wallet,account,session=0,busy=false,mode=({'#receive':'Receive','#swap':'Swap'})[location.hash]||'Send',records=[],offered=null,connected=false
 const request=(method,params=[])=>wallet.request({method,params})
 const call=(to,data)=>request('eth_call',[{to,data},'latest'])
 const read=async(name,...args)=>BigInt(await call(USDC,token.encodeFunctionData(name,args)))
@@ -48,6 +48,11 @@ function activity(){
  for(const r of records){
  const box=document.createElement('div'),a=document.createElement('a')
  box.textContent=r.name+' · '+(r.status||'Submitted')
+ if(Number.isFinite(r.submitted)){
+ const time=document.createElement('small');time.textContent=new Date(r.submitted).toLocaleString();box.append(time)
+ if(r.status==='Submitted'&&Date.now()-r.submitted>300000)box.append('Still pending. Check BaseScan before trying again.')
+ }
+ if(r.block)box.append(' · Block '+r.block)
  a.href='https://basescan.org/tx/'+r.hash;a.target='_blank';a.rel='noopener noreferrer';a.textContent='View on BaseScan ↗'
  box.append(a);panel.append(box)
  if(r.status==='Confirmed'||r.status==='Failed'){
@@ -61,9 +66,11 @@ async function refresh(){
  await verify(s)
  const [eth,usdc]=await Promise.all([request('eth_getBalance',[account,'latest']),read('balanceOf',account)])
  guard(s);el('eth').textContent=fmt(BigInt(eth),'ETH');el('usdc').textContent=fmt(usdc,'USDC')
- for(const r of records.filter(r=>!['Confirmed','Failed'].includes(r.status)).slice(0,4)){
+ const pending=records.filter(r=>!['Confirmed','Failed'].includes(r.status))
+ for(const r of pending.sort((a,b)=>(a.checked||0)-(b.checked||0)).slice(0,4)){
+ r.checked=Date.now()
  const receipt=await request('eth_getTransactionReceipt',[r.hash])
- guard(s);if(receipt)r.status=BigInt(receipt.status)===1n?'Confirmed':'Failed'
+ guard(s);if(receipt&&receipt.transactionHash?.toLowerCase()===r.hash.toLowerCase()){r.status=BigInt(receipt.status)===1n?'Confirmed':'Failed';r.block=BigInt(receipt.blockNumber).toString()}
  }
  save('transactions',records);activity()
 }
@@ -88,7 +95,7 @@ async function submit(s,name,t,detail,deadline=Infinity){
  const hash=await request('eth_sendTransaction',[t])
  check(/^0x[0-9a-f]{64}$/i.test(hash),'Wallet did not return a transaction hash. Check wallet history before retrying.')
  if(a!==account||session!==s)return
- records.unshift({name,hash,status:'Submitted'});records=records.slice(0,30);save('transactions',records);activity()
+ records.unshift({name,hash,status:'Submitted',submitted:Date.now()});records=records.slice(0,30);save('transactions',records);activity()
  note('Submitted. Wait for confirmation before repeating or continuing.')
  return hash
 }

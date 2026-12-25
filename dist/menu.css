@@ -1,0 +1,12 @@
+#menuItems{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:20px 0}
+#menuItems button,#menuRows button,.menuBottom button{border-radius:12px;min-height:44px;background:#edf5f4;padding:10px;font-size:14px;color:#174543}
+#menuItems button.selected,#menuRows button[aria-pressed=true]{background:#d7f8ee;color:#006f59}
+#menuRows>div,.menuBottom{display:flex;align-items:center;gap:6px;margin:6px 0}
+#menuRows button:first-child{text-align:left;flex:1}
+#menuRows button:not(:first-child){width:44px;font-size:18px}
+#menuRows button:disabled{opacity:.5;cursor:default}
+#pinCount,#pinError{line-height:1.5;color:#476363}
+.menuBottom{margin-top:15px;justify-content:space-between}
+#savePins{background:#073d39;color:white;flex:1}
+dialog:has(#menuRows){max-height:92dvh;overflow-y:auto}
+@media(max-width:760px){.head nav button{font-size:clamp(11px,3.12vw,14px)}}

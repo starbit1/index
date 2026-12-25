@@ -1,0 +1,20 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://nyc.cloud.appwrite.io https://www.googleapis.com https://mainnet.base.org; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#053634"><script src="transport.js"></script>
+<title>STARBIT Wallet • Base</title><link rel="icon" href="Icon.svg"><link rel="manifest" href="wallet.webmanifest"><link rel="stylesheet" href="live.css"><link rel="stylesheet" href="auth.css"><link rel="stylesheet" href="wallet.css"></head>
+<body><header><div class="wrap row"><a href="./"><img width="144" src="Primary.svg" alt="STARBIT"></a><a href="./">Dashboard</a><a href="members.html">Marketplace</a><div id="identity"></div></div></header>
+<main class="wrap"><div class="row"><h1>STARBIT Wallet</h1><b class="badge">Base mainnet</b></div>
+<div class="walletGrid"><div><section class="hero"><div class="row"><strong id="label">Your Base portfolio</strong><button id="privacy" class="ghost">Hide balances</button></div>
+<p id="publicAddress">Connect a wallet or track a public address.</p>
+<div id="assets"><div><small>Ether</small><b id="ethBal">— ETH</b></div><div><small>USD Coin</small><b id="usdcBal">— USDC</b></div></div>
+<div class="row"><small id="stamp">No address selected</small><button class="ghost" id="reload" disabled>Refresh</button></div></section>
+<section><h2>Use your wallet</h2><div class="walletActions"><a href="live.html">↗ Send</a><a href="live.html#receive">↙ Receive</a><a href="live.html#swap">⇄ Swap</a></div>
+<p>These actions open your signing wallet. Verify the active address before continuing. Watch-only addresses cannot authorize transactions.</p>
+<a href="live.html">Open live wallet & transaction history →</a></section>
+<section id="history" hidden><h2>Selected address</h2><p>Viewing a public balance does not prove ownership.</p><div class="row"><button id="copy" class="plain">Copy address</button><a id="scan" target="_blank" rel="noreferrer">Activity on BaseScan ↗</a></div></section>
+</div><aside><section><h2>My addresses</h2><p>Saved on this browser. Balance checks share the selected public address with the Base RPC service.</p>
+<div id="savedList"></div><button id="connectBase">Connect browser wallet</button>
+<details id="watchForm"><summary>+ Watch a public address</summary><label>Nickname<input id="alias" maxlength="24" placeholder="Savings" autocomplete="off"></label><label>Public Base address<input id="watch" maxlength="42" autocomplete="off" spellcheck="false" placeholder="0x…"></label><button id="track">Add watch-only wallet</button></details>
+<p role="status" id="status"></p></section>
+<section><h3>First wallet?</h3><p>Create one in your wallet provider, then open STARBIT in its browser. Keep your recovery phrase offline. STARBIT never asks for it.</p><a href="https://metamask.io/download/" rel="noreferrer" target="_blank">Get MetaMask ↗</a></section></aside></div>
+</main><dialog id="accountDialog" aria-label="STARBIT account"></dialog><script src="auth.js"></script><script src="wallet.js"></script></body></html>

@@ -1,0 +1,10 @@
+.walletGrid{display:grid;grid-template-columns:1.45fr 1fr;gap:20px}.walletGrid>*{min-width:0}.walletGrid .hero{background:linear-gradient(115deg,#042f32 14%,#003b37db 68%,#025844af),url(coast.webp) center/cover;padding:26px}
+.hero #publicAddress{font:14px/1.6 monospace;color:#bafde9;min-height:42px;word-break:break-all}
+#assets{display:grid;gap:18px;grid-template-columns:1fr 1fr;margin:22px 0}
+#assets b{display:block;font-size:clamp(18px,2vw,25px);margin-top:5px;font-variant-numeric:tabular-nums}
+.ghost{background:#ffffff18;color:#adffe7;padding:11px;font-size:13px}.walletActions{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.walletActions a{background:#ddf8ef;text-align:center;padding:14px 0;border-radius:12px;color:#00574e}
+#savedList>div{display:flex;align-items:center;gap:5px;margin-bottom:9px}#savedList button:first-child{flex:1;text-align:left;color:#073e3b;background:#f0f6f5}#savedList button[aria-pressed=true]{box-shadow:inset 0 0 0 2px #048c74}
+#savedList small{display:block;font-weight:400}#connectBase,#track{width:100%;min-height:46px}
+#watchForm summary{margin-bottom:14px}#status:empty{display:none}
+@media(max-width:760px){.walletGrid{grid-template-columns:1fr;gap:0}.walletGrid .hero{padding:18px}#assets{grid-template-columns:1fr}#assets>div{display:flex;align-items:center;justify-content:space-between;gap:10px}.hero .row{flex-direction:row;align-items:center}.walletGrid button{min-height:44px}.walletGrid input{font-size:16px}}

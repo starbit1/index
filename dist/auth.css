@@ -7,3 +7,15 @@
 @media(min-width:971px) and (max-width:1250px){.head nav{margin-left:5px;gap:10px;font-size:12px}.head .logo{width:105px}.head .row,.head{gap:5px}.head .idtext b{max-width:90px}}
 @media(max-width:500px){.head nav{gap:2px;font-size:10px}}
 .deviceAlert::after{content:"";background:#ce4715;width:9px;height:9px;border-radius:50%}
+:focus-visible{outline:3px solid #009e88;outline-offset:3px}
+@media(max-width:760px){
+ input,select,textarea,#accountDialog input{font-size:16px}
+ #accountDialog,dialog{max-height:88dvh;overflow-y:auto}
+ #accountDialog pre{overflow-wrap:anywhere;white-space:pre-wrap}
+ .head nav{height:calc(60px + env(safe-area-inset-bottom));padding:0 4px env(safe-area-inset-bottom);display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:0}
+ .head nav button{min-width:0;font-size:clamp(10px,2.9vw,13px);min-height:44px;letter-spacing:-.25px}
+ .head nav button.on{background:#e4faf3;border-radius:10px;border:0;color:#005647}
+ .head .signin,.head .liveWallet,.head .currency{min-height:44px;display:inline-flex;align-items:center;justify-content:center}
+ body:has(.head) main{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+ .head .who{max-width:48vw}
+}

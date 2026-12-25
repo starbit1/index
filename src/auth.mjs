@@ -131,7 +131,7 @@ async function callback(){
  history.replaceState(null,'',location.pathname)
  const flow=JSON.parse(store.getItem(googleState)||'null')
  store.removeItem(googleState)
- if(!flow||flow.state!==q.get('request')||Date.now()-flow.time>600000||!q.get('secret'))throw Error()
+ if(!flow||!Number.isFinite(flow.time)||flow.time>Date.now()||flow.state!==q.get('request')||Date.now()-flow.time>600000||!q.get('secret'))throw Error()
  const body=q.get('tokenId')?{tokenId:q.get('tokenId'),secret:q.get('secret')}:{userId:q.get('userId'),secret:q.get('secret')}
  if(!body.tokenId&&!body.userId)throw Error()
  if(body.tokenId)await api.createSession(body)
@@ -141,7 +141,7 @@ async function callback(){
  const fallback=res.headers.get('X-Fallback-Cookies');if(fallback)localStorage.setItem('cookieFallback',fallback)
  }
  store.removeItem(walletKey)
- location.replace(new URL(['members.html','live.html'].includes(flow.page)?flow.page:'./',root).href)
+ location.replace(new URL(['members.html','live.html','wallet.html'].includes(flow.page)?flow.page:'./',root).href)
 }
 async function init(){
  if(!mount){try{await callback()}catch{$('result').textContent='Google sign-in was cancelled or could not finish. Return to STARBIT and try again.'}return}

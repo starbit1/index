@@ -45,7 +45,7 @@ return `<section><div class=row><h2>My assets</h2>${page===3?'':`<button class=l
 function historyList(){return '<section><h2>Transaction history</h2>'+(state.history.map(h=>`<div class="entry row"><span><b>${h.title}</b><small>${h.time} · Demo</small></span><span class=right>${hide?'••••':h.amount}</span></div>`).join('')||'<p>No activity yet. Try a demo trade or receive a test payment.</p>')+'</section>'}
 function go(i){if(i==2)return openOrder(0);page=i;tab=0;draw();switchStream();scrollTo(0,0)}
 function draw(){
-$('nav').innerHTML=pages.map((t,i)=>`<button class="${page==i?'on':''}" onclick="go(${i})">${t}</button>`).join('')+'<button onclick="location.href=&quot;members.html&quot;">P2P</button>'
+starMenu.render()
 $('#currency').innerHTML=Object.keys(fx).map(c=>`<option ${c===state.fx?'selected':''}>${c}</option>`).join('')
 if(page===5)return renderView()
 $('main').innerHTML=`<div class=row><h1>${pages[page]}</h1><button class=demo onclick="profile()">Demo mode</button></div>${page==0||page==3?hero():'<br>'}`+(page==4?historyList():`<div class=grid>${page==3?historyList():markets()}${wallet()}</div>`)+'<footer>STARBIT demo · Simulated funds and local rates · Use Live wallet for Base transactions</footer>'}

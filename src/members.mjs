@@ -9,7 +9,7 @@ function on(id,fn){el(id).onclick=async e=>{const b=e.currentTarget;b.disabled=t
 async function call(...a){const g=generation,r=await app.community(...a);if(g!==generation)throw Error('Account changed.');return r}
 async function load(force=false){
  if(!force&&identity===app.id&&el('body').children.length)return
- generation++;identity=app.id;me=null;items=[];msgs=[];partner='';say('')
+ el('reportDialog').close();generation++;screen='Listings';identity=app.id;me=null;items=[];msgs=[];partner='';say('')
  if(!app.member){
  el('body').innerHTML='<section class=half><h2>Member access</h2><p>Use your verified Google account or passkey for listings, private conversations and a unique username. Local wallet profiles cannot publish.</p><button id=enter>Sign in</button></section>'
  on('enter',()=>{if(app.id)throw Error('Sign out of the local wallet profile first.');app.login()});return
@@ -26,9 +26,9 @@ async function load(force=false){
 }
 function show(s){
  screen=s;say('')
- el('body').innerHTML='<div class="row"><b id=who>@'+esc(me.handle)+'</b><div class=tabs>'+['Listings','Inbox','My profile'].map((t,i)=>'<button class="'+(s===t?'active':'')+'" id="t'+i+'">'+t+'</button>').join('')+'</div></div><div id=content></div>'
- ;['Listings','Inbox','My profile'].forEach((t,i)=>on('t'+i,()=>show(t)))
- if(s==='Listings')board();else if(s==='Inbox')inbox();else settings()
+ el('body').innerHTML='<div class="row"><b id=who>@'+esc(me.handle)+'</b><div class=tabs>'+['Listings','Inbox','Safety','My profile'].map((t,i)=>'<button class="'+(s===t?'active':'')+'" id="t'+i+'">'+t+'</button>').join('')+'</div></div><div id=content></div>'
+ ;['Listings','Inbox','Safety','My profile'].forEach((t,i)=>on('t'+i,()=>show(t)))
+ if(s==='Listings')board();else if(s==='Inbox')inbox();else if(s==='Safety')safety().catch(e=>{if(screen==='Safety'){el('content')?.replaceChildren();say(e.message)}});else settings()
 }
 function board(){
  el('content').innerHTML=`<div class=grid><section><div class=row><h2>USDC offers</h2><button id=reload class=plain>Refresh</button></div><p>Filters show the advertiser’s side. Listings expire in 24 hours.</p><div class=tools><select id=side aria-label="Offer type">${opts(['All sides','Buy','Sell','Mine'])}</select><select id=currency aria-label="Quote currency">${opts(['All currencies',...money])}</select><select id=country aria-label="Region">${opts(['All regions',...countries])}</select></div><div id=ads>Loading…</div></section>
@@ -42,23 +42,30 @@ function board(){
 function filter(){
  if(!el('ads'))return
  const rows=items.filter(x=>(val('side')==='All sides'||val('side')===x.side||val('side')==='Mine'&&x.mine)&&(val('currency')==='All currencies'||val('currency')===x.currency)&&(val('country')==='All regions'||val('country')===x.country)&&Date.now()<x.expires)
- el('ads').innerHTML=rows.map((x,i)=>`<div class="item row"><div><b>@${esc(x.name)} · ${esc(x.country)}</b><strong>${esc(x.side)} ${esc(x.amount)} USDC</strong>${esc(x.price)} ${esc(x.currency)} per USDC<small> · Expires ${new Date(x.expires).toLocaleString()}</small></div><button id="ad${i}">${x.mine?'Close':'Message'}</button></div>`).join('')||'<p>No matching offers yet. Try another region or post your own.</p>'
+ el('ads').innerHTML=rows.map((x,i)=>`<div class="item row"><div><b>@${esc(x.name)} · ${esc(x.country)}</b><strong>${esc(x.side)} ${esc(x.amount)} USDC</strong>${esc(x.price)} ${esc(x.currency)} per USDC<small> · Expires ${new Date(x.expires).toLocaleString()}</small></div><div class=actions>${x.mine?'':'<button class=plain id="report'+i+'">Report</button>'}<button id="ad${i}">${x.mine?'Close':'Message'}</button></div></div>`).join('')||'<p>No matching offers yet. Try another region or post your own.</p>'
+ rows.forEach((x,i)=>{if(!x.mine)on('report'+i,()=>report(x.name,{listing:x.id}))})
  rows.forEach((x,i)=>on('ad'+i,async()=>{if(!x.mine){partner=x.name;show('Inbox')}else if(confirm('Close this listing?')){await call('close',{id:x.id});show('Listings')}}))
 }
 function inbox(){
- el('content').innerHTML='<div class=grid><section><div class=row><h2 id=title>Conversations</h2><button class=plain id=reload>Refresh</button></div><p>Members in this conversation can read these messages. Messages are not end-to-end encrypted. Never share financial or identity information here.</p><div id=thread></div><div id=compose><textarea aria-label="Message" id=msg maxlength=500 placeholder="Write a message"></textarea><button id=send>Send message</button></div></section><section><h3>Recent contacts</h3><div id=contacts></div></section></div>'
+ el('content').innerHTML='<div class=grid><section><div class=row><h2 id=title>Conversations</h2><button class=plain id=reload>Refresh</button></div><p>Members in this conversation can read these messages. Messages are not end-to-end encrypted. Never share financial or identity information here.</p><button class=plain id=block>Block member</button><div id=thread></div><div id=compose><textarea aria-label="Message" id=msg maxlength=500 placeholder="Write a message"></textarea><button id=send>Send message</button></div></section><section><h3>Recent contacts</h3><div id=contacts></div></section></div>'
+ on('block',async()=>{const h=partner;if(h&&confirm('Block @'+h+'? You will no longer see each other’s messages or listings.')){await call('block',{handle:h});partner='';msgs=[];show('Safety')}})
  on('send',async()=>{await call('send',{handle:partner,text:val('msg')});if(el('msg'))el('msg').value='';await sync()})
  on('reload',sync);draw();sync().catch(e=>say(e.message))
 }
 async function sync(){msgs=(await call('inbox')).items;if(el('thread'))draw()}
 function draw(){
- el('compose').hidden=!partner
+ el('block').hidden=el('compose').hidden=!partner
  el('title').textContent=partner?'@'+partner:'Conversations'
  const peers=[...new Set(msgs.map(x=>x.from===me.handle?x.to:x.from).reverse())]
  el('contacts').innerHTML=peers.map((p,i)=>'<button class="plain wide" id="peer'+i+'">@'+esc(p)+'</button>').join('')||'Open a listing to start a conversation.'
  peers.forEach((p,i)=>on('peer'+i,()=>{partner=p;draw()}))
  const box=el('thread'),old=box.scrollHeight-box.scrollTop-box.clientHeight
  box.innerHTML=msgs.filter(x=>x.from===partner||x.to===partner).map(m=>'<div class="bubble '+(m.from===me.handle?'mine':'')+'">'+esc(m.text)+'<small>'+new Date(m.time).toLocaleString()+'</small></div>').join('')
+ const visible=msgs.filter(x=>x.from===partner||x.to===partner)
+ Array.from(box.children).forEach((div,i)=>{
+ const msg=visible[i]
+ if(msg.from===partner&&msg.id){const b=document.createElement('button');b.className='plain';b.textContent='Report message';b.onclick=()=>report(msg.from,{message:msg.id});div.append(b)}
+ })
  if(old<50)box.scrollTop=box.scrollHeight
 }
 function settings(){
@@ -76,3 +83,52 @@ function settings(){
 }
 window.addEventListener('starbit-user',()=>load());load()
 setInterval(()=>{if(!document.hidden&&app.member&&el('thread'))sync().catch(e=>say(e.message))},15000)
+
+function report(handle,source){
+ const dlg=el('reportDialog'),g=generation
+ el('reported').textContent='Report @'+handle
+ el('caseReason').selectedIndex=0;el('reportError').textContent=''
+ el('submitCase').onclick=async()=>{
+   if(g!==generation)return dlg.close()
+   const button=el('submitCase');button.disabled=true
+   try{
+     const result=await call('report',{handle,...source,reason:val('caseReason')})
+     dlg.close();show('Safety');say('Report received · '+result.id)
+   }catch(e){el('reportError').textContent=e.message}
+   finally{button.disabled=false}
+ }
+ dlg.showModal()
+}
+el('cancelCase').onclick=()=>el('reportDialog').close()
+async function safety(){
+ const container=el('content')
+ container.textContent='Checking account status…'
+ const data=await call('safety')
+ if(container!==el('content'))return
+ container.innerHTML=`<div class=grid><div><section><h2>Verification</h2>
+ <div class="item row">Email <b>Verified</b></div>
+ <div class="item row">Identity <b>${data.verified?'Verified':'Unverified'}</b></div>
+ <div class="item row">Merchant <b>${data.merchant?'Approved':'Unverified'}</b></div>
+ <p>Identity checks are unavailable. Never upload an ID to chat. A linked wallet only proves control of an address.</p>
+ ${data.merchant?'':data.requested?'<p>Merchant interest recorded. This is not an approval.</p>':'<button id=interest>Register merchant interest</button><p>Saves your username only. No documents or fees.</p>'}</section>
+ <section><h2>Blocked members</h2>${data.blocked.map((h,i)=>'<div class="row item">@'+esc(h)+'<button class=plain id="allow'+i+'">Unblock</button></div>').join('')||'<p>No blocked members.</p>'}</section></div>
+ <div><section><h2>My reports & disputes</h2><p>Report a listing or received message to save it for review. Cases cannot freeze funds or reverse payments.</p>
+ ${data.cases.map(c=>'<article class=item><b>'+esc(c.status)+' · @'+esc(c.against)+'</b><p>'+esc(c.reason)+' · '+new Date(c.time).toLocaleDateString()+'</p><small>'+esc(c.id)+'</small></article>').join('')||'<p>No cases filed.</p>'}</section>
+ <section><h2>Escrow practice</h2><p>Simulation only. No deposits, payments or real escrow. Leaving this page clears your practice session.</p><div id=practice aria-live=polite></div></section></div></div>`
+ if(el('interest'))on('interest',async()=>{await call('merchantInterest');await safety()})
+ data.blocked.forEach((h,i)=>on('allow'+i,async()=>{await call('unblock',{handle:h});await safety()}))
+ practice('Start')
+}
+function practice(stage){
+ const [copy,choices]={
+   Start:['Practice selling 10 demo USDC.',[['Simulate hold','Held']]],
+   Held:['10 demo USDC held. Wait for the buyer to mark payment sent.',[['Buyer marks paid','Check'],['Cancel','Returned']]],
+   Check:['Check your own bank activity. A screenshot alone cannot confirm payment.',[['Payment confirmed in bank','Released'],['Payment missing','Disputed']]],
+   Disputed:['Practice dispute opened. Funds remain on hold during review.',[['Review confirms no payment','Returned'],['Review confirms payment','Released']]],
+   Returned:['10 demo USDC returned to seller.',[['Restart practice','Start']]],
+   Released:['10 demo USDC released to buyer.',[['Restart practice','Start']]]
+ }[stage]
+ const box=el('practice')
+ box.textContent=copy
+ choices.forEach(([label,next])=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>practice(next);box.append(b)})
+}
