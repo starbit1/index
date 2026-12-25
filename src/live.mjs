@@ -1,0 +1,219 @@
+import QR from 'qrcode'
+import {getAddress,formatUnits} from 'ethers'
+import {USDC,LOP,ROUTER,QUOTER,token,limit,now,check,addr,amount,fmt,tx,transfer,quote,swap,order,make,fill} from './protocol.mjs'
+const $=s=>document.querySelector(s),el=id=>document.getElementById(id),v=id=>el(id).value.trim()
+let wallet,account,session=0,busy=false,mode='Send',records=[],offered=null,connected=false
+const request=(method,params=[])=>wallet.request({method,params})
+const call=(to,data)=>request('eth_call',[{to,data},'latest'])
+const read=async(name,...args)=>BigInt(await call(USDC,token.encodeFunctionData(name,args)))
+function note(s,error=false){
+ el('message').textContent=s;el('message').className=error?'error':''
+ if(s&&el('message').getBoundingClientRect().top<0)el('message').scrollIntoView({block:'center'})
+}
+function guard(s){check(account&&session===s,'Wallet changed. Reconnect and review again.')}
+async function verify(s){
+ guard(s)
+ const [chain,users]=await Promise.all([request('eth_chainId'),request('eth_accounts')])
+ guard(s);check(chain==='0x2105'&&users.length&&getAddress(users[0])===account,'Select the connected account on Base and try again.')
+}
+function disconnect(){
+ session++;account=null;connected=false;offered=null;records=[]
+ for(const event of ['chainChanged','accountsChanged','disconnect'])wallet?.removeListener?.(event,disconnect)
+ $('dialog').close();el('account').textContent='No wallet connected'
+ el('connect').textContent='Connect wallet'
+ el('eth').textContent='— ETH';el('usdc').textContent='— USDC'
+ render();activity();note('Disconnected from STARBIT. You can also revoke site access in your wallet.')
+}
+async function connect(){
+ if(connected)return disconnect()
+ wallet=window.ethereum
+ check(wallet?.request,'Open this page in an Ethereum wallet browser or enable a browser wallet extension, then reconnect.')
+ if(await request('eth_chainId')!=='0x2105')await request('wallet_switchEthereumChain',[{chainId:'0x2105'}])
+ const users=await request('eth_requestAccounts')
+ check(users?.length&&await request('eth_chainId')==='0x2105','Connect a wallet on Base mainnet.')
+ account=addr(users[0]);connected=true;session++
+ el('account').textContent=account;el('connect').textContent='Disconnect'
+ for(const event of ['chainChanged','accountsChanged','disconnect']){
+ wallet.removeListener?.(event,disconnect);wallet.on?.(event,disconnect)
+ }
+ records=load('transactions').filter(r=>/^0x[0-9a-f]{64}$/i.test(r?.hash)&&typeof r.name==='string').slice(0,30)
+ offered=load('offers')[0]||null
+ render();note('Connected to Base.');await refresh()
+}
+function load(k){try{return JSON.parse(localStorage.getItem('starbit.base.'+account+k)||'[]')}catch{return []}}
+function save(k,data){try{localStorage.setItem('starbit.base.'+account+k,JSON.stringify(data))}catch{}}
+function activity(){
+ const panel=el('activity');panel.replaceChildren()
+ if(!records.length)panel.textContent='Transactions submitted here appear on this device.'
+ for(const r of records){
+ const box=document.createElement('div'),a=document.createElement('a')
+ box.textContent=r.name+' · '+(r.status||'Submitted')
+ a.href='https://basescan.org/tx/'+r.hash;a.target='_blank';a.rel='noopener noreferrer';a.textContent='View on BaseScan ↗'
+ box.append(a);panel.append(box)
+ }
+ if(account){const a=document.createElement('a');a.textContent='All wallet activity ↗';a.href='https://basescan.org/address/'+account;a.target='_blank';a.rel='noopener noreferrer';panel.append(a)}
+}
+async function refresh(){
+ const s=session
+ await verify(s)
+ const [eth,usdc]=await Promise.all([request('eth_getBalance',[account,'latest']),read('balanceOf',account)])
+ guard(s);el('eth').textContent=fmt(BigInt(eth),'ETH');el('usdc').textContent=fmt(usdc,'USDC')
+ for(const r of records.filter(r=>!['Confirmed','Failed'].includes(r.status)).slice(0,4)){
+ const receipt=await request('eth_getTransactionReceipt',[r.hash])
+ guard(s);if(receipt)r.status=BigInt(receipt.status)===1n?'Confirmed':'Failed'
+ }
+ save('transactions',records);activity()
+}
+function review(title,summary){
+ return new Promise(resolve=>{
+ const dlg=$('dialog')
+ el('heading').textContent=title;el('summary').textContent='Base mainnet · Real funds\nFrom '+account+'\n\n'+summary
+ dlg.returnValue='';dlg.onclose=()=>resolve(dlg.returnValue==='yes')
+ el('cancel').onclick=()=>dlg.close('no');el('confirm').onclick=()=>dlg.close('yes')
+ dlg.showModal();el('cancel').focus()
+ })
+}
+async function submit(s,name,t,detail,deadline=Infinity){
+ await verify(s);check(t.from===account,'Address changed.')
+ const [gas,rate]=await Promise.all([request('eth_estimateGas',[t]),request('eth_gasPrice')])
+ guard(s)
+ const approx=BigInt(gas)*BigInt(rate)
+ const ok=await review(name,detail+'\n\nTransaction target\n'+t.to+'\nEstimated execution fee ≈ '+fmt(approx,'ETH')+' plus L1 data fees. Check final cost in your wallet.')
+ if(!ok)return
+ await verify(s);check(now()<deadline,'Quote or offer expired. Review again.')
+ const a=account
+ const hash=await request('eth_sendTransaction',[t])
+ check(/^0x[0-9a-f]{64}$/i.test(hash),'Wallet did not return a transaction hash. Check wallet history before retrying.')
+ if(a!==account||session!==s)return
+ records.unshift({name,hash,status:'Submitted'});records=records.slice(0,30);save('transactions',records);activity()
+ note('Submitted. Wait for confirmation before repeating or continuing.')
+ return hash
+}
+async function allowance(s,spender,n,title){
+ const old=await read('allowance',account,spender);guard(s)
+ if(old>=n)return true
+ await submit(s,'Approve '+title,tx(account,USDC,token.encodeFunctionData('approve',[spender,n])),
+ 'Authorise '+title+' to spend up to '+fmt(n,'USDC')+'. This is a separate transaction. The allowance remains until spent or revoked. After confirmation, review your order again.\nSpender '+spender)
+ return false
+}
+async function run(task){
+ if(busy)return
+ busy=true;note('')
+ document.querySelectorAll('main button,main input,main select,main textarea').forEach(b=>b.disabled=true)
+ try{await task(session)}catch(e){
+ note(e?.code===4001?'Wallet request declined.':e?.code===4902?'Add Base mainnet in your wallet first.':e?.code?'Wallet or network request failed. Check balances, gas, permissions and wallet activity before retrying.':String(e?.message||'Action failed.').slice(0,200),true)
+ }finally{busy=false;document.querySelectorAll('main button,main input,main select,main textarea').forEach(b=>b.disabled=false)}
+}
+function action(id,fn){el(id).onclick=()=>run(async s=>{await verify(s);await fn(s)})}
+const unitPicker='<label>Asset on Base<select id="unit"><option>ETH</option><option>USDC</option></select></label>'
+const amountBox='<label>Amount<input inputmode="decimal" autocomplete="off" id="n" placeholder="0.00"></label>'
+async function send(s){
+ const to=addr(v('recipient')),unit=v('unit'),n=amount(v('n'),unit)
+ check(to!==account,'Enter another wallet address.')
+ const code=await request('eth_getCode',[to,'latest'])
+ guard(s);check(code==='0x','Direct sends support standard wallet addresses only. Contract recipients are disabled.')
+ await submit(s,'Send '+unit,transfer(account,to,n,unit),'Send '+fmt(n,unit)+' on Base to\n'+to+'\nVerify this full address with the recipient.')
+}
+async function exchange(s){
+ const input=v('unit'),out=input==='ETH'?'USDC':'ETH',n=amount(v('n'),input)
+ if(input==='USDC'&&!await allowance(s,ROUTER,n,'Uniswap Router'))return
+ const get=async x=>BigInt((await call(QUOTER,quote(input,x))).slice(0,66))
+ const result=await get(n),min=result*995n/1000n
+ check(min>0n,'Amount is too small.')
+ if(n>=1000000n&&result>1000000n){
+ const sample=await get(n/100n)
+ check(result>=sample*98n,'Estimated price impact exceeds 2%. Try a smaller amount.')
+ }
+ guard(s)
+ const end=now()+120
+ await submit(s,'Swap '+input+' → '+out,swap(account,input,n,min,end),
+ 'Uniswap v3 · ETH/USDC · 0.05% pool\nPay '+fmt(n,input)+'\nQuoted '+fmt(result,out)+'\nMinimum '+fmt(min,out)+' (0.5% slippage)\nReceive in your connected wallet. Quote expires in two minutes. Compare the rate before signing.',end)
+}
+async function valid(s,d){
+ const o=order(d)
+ check(d.expiry>now(),'This offer has expired.')
+ const [hash,bits]=await Promise.all([call(LOP,limit.encodeFunctionData('hashOrder',[o.args])),call(LOP,limit.encodeFunctionData('bitInvalidatorForOrder',[d.maker,BigInt(d.nonce)>>8n]))])
+ guard(s);check(hash===o.hash,'Order verification failed.')
+ check(!(BigInt(bits)&(1n<<(BigInt(d.nonce)&255n))),'Offer already filled or cancelled.')
+ return o
+}
+function describe(d){return 'Seller '+addr(d.maker)+'\nBuyer '+addr(d.buyer)+'\nSeller gives '+fmt(BigInt(d.u),'USDC')+' for '+fmt(BigInt(d.e),'ETH')+'\nExpires '+new Date(d.expiry*1000).toLocaleString()+'\n1inch v4 · Full exchange in one transaction.'}
+async function compare(d){
+ const n=BigInt(d.e),u=BigInt(d.u)
+ const ref=BigInt((await call(QUOTER,quote('ETH',n))).slice(0,66))
+ check(ref>0n,'No comparable quote for this amount.')
+ const diff=(u-ref)*10000n/ref
+ check(diff>=-500n&&diff<=500n,'Offer differs by more than 5% from the current Uniswap quote of '+fmt(ref,'USDC')+'. Request a new offer.')
+ return '\nUniswap comparison for the same ETH · '+fmt(ref,'USDC')+' ('+(Number(diff)/100).toFixed(2)+'% offer difference).'
+}
+async function offer(s){
+ const u=amount(v('give'),'USDC'),e=amount(v('want'),'ETH'),buyer=addr(v('buyer'))
+ check(account!==buyer,'Choose a different buyer.')
+ check(await request('eth_getCode',[account,'latest'])==='0x','Use a standard externally owned wallet to sign offers.')
+ check(await read('balanceOf',account)>=u,'Insufficient USDC balance.')
+ guard(s)
+ const comparison=await compare({e,u});guard(s)
+ if(!await allowance(s,LOP,u,'1inch orders'))return
+ const d=make(account,buyer,u,e),o=await valid(s,d)
+ if(!await review('Sign a binding offer',describe(d)+comparison+'\n\nSigning lets this buyer fill the order without another prompt. No fiat payment or escrow. Verify the agreed amounts.'))return
+ await verify(s);check(d.expiry>now(),'Expired.')
+ const sig=await request('eth_signTypedData_v4',[account,JSON.stringify(o.payload)])
+ guard(s);o.verify(sig)
+ offered={...d,sig};save('offers',[offered]);render()
+ note('Offer signed. Share the code only with the intended buyer. Save a copy until it expires.')
+}
+async function accept(s){
+ const raw=v('code');check(raw.startsWith('STARBIT1.')&&raw.length<2000,'Paste a STARBIT offer code.')
+ const d=JSON.parse(atob(raw.slice(9)))
+ const t=fill(d,account)
+ await valid(s,d)
+ const comparison=await compare(d)
+ await submit(s,'Buy USDC from peer',t,describe(d)+comparison+'\nYou pay '+fmt(BigInt(d.e),'ETH')+' plus gas. Confirm the exchange rate and seller independently.',d.expiry)
+}
+async function cancelOrder(s){
+ const d=offered,o=await valid(s,d);o.verify(d.sig)
+ check(d.maker===account,'Wrong seller.')
+ await submit(s,'Cancel offer',tx(account,LOP,limit.encodeFunctionData('cancelOrder',[o.traits,o.hash])),describe(d)+'\nThe buyer can still fill until cancellation confirms.')
+}
+function copy(id,text){el(id).onclick=()=>run(async()=>{await navigator.clipboard.writeText(text);note('Copied. Check the pasted value before sharing.')})}
+function render(){
+ const panel=el('panel')
+ el('tabs').innerHTML=['Send','Receive','Swap','P2P'].map(t=>'<button class="'+(mode===t?'active':'')+'">'+t+'</button>').join('')
+ el('tabs').querySelectorAll('button').forEach(b=>b.onclick=()=>{if(!busy){mode=b.textContent;note('');render()}})
+ if(!account){
+ const labels={Send:'Send ETH or native USDC to a standard wallet address on Base.',Receive:'Show your connected Base address and QR code.',Swap:'Exchange ETH and USDC through the Uniswap v3 pool on Base.',P2P:'Create or accept a 15-minute offer to exchange USDC for ETH directly with a specific buyer.'}
+ panel.innerHTML='<h2>'+mode+' on Base</h2><p>'+labels[mode]+'</p><button id="start">Connect wallet</button>';el('start').onclick=()=>run(connect);return
+ }
+ if(mode==='Send'){
+ panel.innerHTML=unitPicker+'<label>Recipient wallet<input id="recipient" autocomplete="off" placeholder="0x…"></label>'+amountBox+'<button id="send">Review transfer</button>'
+ action('send',send)
+ }else if(mode==='Receive'){
+ panel.innerHTML='<h2>Receive on Base</h2><p>Send only ETH or native USDC using the Base network. This QR contains your wallet address only. Select Base separately in the sending wallet.</p><canvas id="qr"></canvas><div class="code" id="address"></div><button id="copy">Copy address</button>'
+ el('address').textContent=account;copy('copy',account)
+ QR.toCanvas(el('qr'),account,{width:220,margin:4}).catch(()=>note('QR unavailable. Verify and copy the full address.',true))
+ }else if(mode==='Swap'){
+ panel.innerHTML='<h2>Swap on Uniswap</h2>'+unitPicker+amountBox+'<p id="route"></p><p>0.5% slippage limit · ETH for gas · USDC sales may need a separate token approval.</p><button id="exchange">Review swap</button><button id="revoke" class="plain">Revoke Uniswap USDC allowance</button>'
+ el('unit').onchange=()=>el('route').textContent=v('unit')==='ETH'?'You will receive native USDC.':'You will receive ETH.'
+ el('unit').onchange();action('exchange',exchange);revoke(ROUTER)
+ }else{
+ panel.innerHTML='<h2>Peer exchange</h2><p>Direct ETH for USDC on Base through 1inch. Both parties need access to STARBIT. Agree on the price outside the app. No cash payments or escrow. Offers must be within 5% of the Uniswap quote at review.</p><div id="maker"></div><hr><h3>Buy USDC with ETH</h3><label>Offer from seller<textarea id="code" maxlength="2000" placeholder="STARBIT1.…"></textarea></label><button id="accept">Verify and review offer</button><button id="revoke" class="plain">Revoke 1inch USDC allowance</button>'
+ action('accept',accept);revoke(LOP)
+ const box=el('maker')
+ if(offered&&offered.expiry>now()){
+ box.innerHTML='<h3>Your signed offer</h3><p id="details"></p><textarea readonly id="signed"></textarea><button id="share">Copy offer code</button><button id="cancelOffer" class="plain">Cancel on Base</button><button class="plain" id="inspect">Check status</button>'
+ el('details').textContent=describe(offered)
+ const code='STARBIT1.'+btoa(JSON.stringify(offered));el('signed').value=code;copy('share',code)
+ action('cancelOffer',cancelOrder);action('inspect',async s=>{try{await valid(s,offered);note('Order is unexpired and unused. Filling still depends on balance and allowance.')}catch(e){if(/already filled|expired/.test(e.message)){offered=null;save('offers',[]);render()}throw e}})
+ }else{
+ box.innerHTML='<h3>Sell USDC for ETH</h3><label>Buyer address<input id="buyer" placeholder="0x…"></label><label>USDC you give<input id="give" inputmode="decimal"></label><label>ETH you require<input id="want" inputmode="decimal"></label><p>Valid for 15 minutes. You may need a separate USDC approval. The signed code stays on this device. Cancellation requires gas.</p><button id="offer">Review offer</button>'
+ action('offer',offer)
+ }
+ }
+}
+function revoke(spender){action('revoke',s=>submit(s,'Revoke allowance',tx(account,USDC,token.encodeFunctionData('approve',[spender,0n])),'Set USDC allowance to zero for '+spender+'. This does not cancel signed orders.'))}
+el('connect').onclick=()=>run(connect)
+el('refresh').onclick=()=>run(refresh)
+setInterval(()=>{if(account&&!busy&&!document.hidden)refresh().catch(()=>{if(account)note('Balance update unavailable. Check your wallet.',true)})},20000)
+render();activity()
+
+window.addEventListener('starbit-logout',()=>{if(connected)disconnect()})
