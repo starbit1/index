@@ -9,3 +9,6 @@
 #watchForm summary{margin-bottom:14px}#status:empty{display:none}
 @media(max-width:760px){.walletGrid{grid-template-columns:1fr;gap:0}.walletGrid .hero{padding:18px}#assets{grid-template-columns:1fr}#assets>div{display:flex;align-items:center;justify-content:space-between;gap:10px}.hero .row{flex-direction:row;align-items:center}.walletGrid button{min-height:44px}.walletGrid input{font-size:16px}}
 #network{width:auto;margin:0;min-width:122px}
+
+section.independent{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:18px;background:linear-gradient(115deg,#092e32,#00594f);color:white;margin:0 0 20px;border:0;padding:24px}
+.independent div{flex:1;min-width:min(245px,100%)}.independent h2{color:white;margin:5px 0}.independent p{margin:0;color:#d3ede7}.independent small{color:#8bf7df;letter-spacing:1px}.independent a{background:#70f1cc;color:#073933;padding:13px 16px;border-radius:14px}

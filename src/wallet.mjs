@@ -124,3 +124,17 @@ render()
 if(entries.length)text('publicAddress','Choose a saved address to check its balances.')
 
 window.novaSnapshot=()=>({hidden,network:el('network').value==='base'?'Base':'OP Mainnet',samples:hidden?[]:samples.slice()})
+
+if(location.hash.startsWith('#watch=')){
+ const q=new URLSearchParams(location.hash.slice(1))
+ history.replaceState(null,'',location.pathname)
+ try{
+  const a=addr(q.get('watch'))
+  el('watchForm').open=true
+  el('network').value=q.get('network')==='op'?'op':'base'
+  el('watch').value=a
+  el('alias').value='STARBIT Wallet'
+  notice('Verify the full address and network before adding it. No keys are shared.')
+  el('watch').focus()
+ }catch{notice('Invalid watch address.')}
+}
