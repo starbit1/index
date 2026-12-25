@@ -54,7 +54,7 @@ await call('ana','close',{id:listing})
 assert.equal((await call('bob','safety')).cases.length,2)
 for(const text of ['example.com','telegram','recovery phrase','privatekey','see\u200bd phrase'])await assert.rejects(call('bob','send',{handle:'ana',text}),/No links/)
 console.log('Official domain, case ownership, blocked chats, abuse filters and settlement lock passed.')
-await assert.rejects(call('eve','admin',{admin:true,labels:['starbit-admin']}))
+await assert.rejects(call('eve','admin',{admin:true,labels:['starbitAdmin']}))
 const admin=(action,fields={})=>run('operator',{action,...fields},db,true)
 await admin('moderate',{operation:'In review',target:saved.id})
 assert.equal((await call('bob','safety')).cases[0].status,'In review')
@@ -82,3 +82,19 @@ console.log('Admin authorization, audit trail, restrictions, linked requests, re
 await assert.rejects(call('bob','caseEvidence',{target:saved.id,admin:true}))
 assert.equal((await admin('caseEvidence',{target:saved.id})).message,'Hello')
 assert((await admin('admin')).events.some(e=>e.operation==='View evidence'))
+// Verify the trusted account lookup rather than relying on a client claim.
+const handler=(await import('../community/main.js')).default
+const previous=globalThis.fetch
+try{
+ for(const [labels,status,verified,uid,expected] of [
+   [[],true,true,'operator',400],[['starbitAdmin'],true,true,'operator',200],
+   [['starbitAdmin'],false,true,'operator',400],[['starbitAdmin'],true,false,'operator',400],
+   [['starbitAdmin'],true,true,'another',400],[['starbitAdminBackup'],true,true,'operator',400]
+ ]){
+  globalThis.fetch=async url=>url.endsWith('/account')?Response.json({labels,status,emailVerification:verified,$id:uid}):url.includes('?')?Response.json({rows:[]}):new Response(null,{status:404})
+  const response=await handler({req:{headers:{'x-appwrite-user-id':'operator','x-appwrite-user-jwt':'fixture'},bodyJson:{action:'admin',admin:true,labels:['starbitAdmin']}},res:{json:(data,code=200)=>({data,code})},error:()=>{}})
+  assert.equal(response.code,expected)
+  if(expected===200)assert.deepEqual(response.data.people,[])
+ }
+}finally{globalThis.fetch=previous}
+console.log('Verified-account admin label, unauthorized requests and account mismatch tests passed.')

@@ -123,7 +123,7 @@ async function googleProfile(){
  const ticket=epoch
  const a=await api.get()
  if(ticket!==epoch)return
- const p={admin:Array.isArray(a.labels)&&a.labels.includes('starbit-admin'),id:'google-'+a.$id,name:a.name||'STARBIT member',email:a.email,type:'Member · STARBIT'}
+ const p={admin:Array.isArray(a.labels)&&a.labels.includes('starbitAdmin'),id:'google-'+a.$id,name:a.name||'STARBIT member',email:a.email,type:'Member · STARBIT'}
  setUser(p)
  watchSessions(p)
  try{

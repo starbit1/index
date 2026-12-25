@@ -1,0 +1,13 @@
+**
+!package*.json
+!src/
+!src/**
+!dist/
+!dist/**
+!ops/
+!ops/Caddyfile
+!community/
+!community/main.js
+!community/package*.json
+**/node_modules
+**/.env*

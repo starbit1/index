@@ -108,3 +108,5 @@ try{
 }catch{notice('Unable to restore the saved address list.')}
 render()
 if(entries.length)text('publicAddress','Choose a saved address to check its balances.')
+
+window.novaSnapshot=()=>({hidden,network:el('network').value==='base'?'Base':'OP Mainnet',samples:hidden?[]:samples.slice()})

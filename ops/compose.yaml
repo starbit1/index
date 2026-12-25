@@ -1,0 +1,18 @@
+services:
+  web:
+    build:
+      context: ..
+      dockerfile: ops/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - tls:/data
+      - config:/config
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  tls:
+  config:

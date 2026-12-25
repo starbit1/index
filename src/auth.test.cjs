@@ -21,7 +21,7 @@ function setup(google=false){
  if(String(url).endsWith('/sessions'))return Response.json({sessions:[{current:true,clientName:'Test browser',osName:'Test OS',$createdAt:new Date().toISOString()}]})
  if(String(url).includes('/passkeys'))return Response.json({passkeys:[]})
  if(String(url).includes('/sessions/current'))return Response.json({provider:'google',providerAccessToken:'example'})
- return Response.json({name:'Test User',email:'test@example.com',$id:'test'})
+ return Response.json({name:'Test User',email:'test@example.com',labels:['starbitAdmin'],$id:'test'})
  }
  w.eval(fs.readFileSync('dist/auth.js','utf8'))
  return w
@@ -41,6 +41,7 @@ function setup(google=false){
  if(google)assert($('.portrait img'),'missing image')
  $('.who').click();assert($('.idemail').textContent.includes(google?'@':wallet.address))
  if(google){
+ assert($('#accountDialog').textContent.includes('Admin dashboard'))
  $('.secondary').click();await wait();assert($('#accountDialog').textContent.includes('Test browser'))
  assert($('#accountDialog').textContent.includes('Add a passkey'));$('.idclose').click();await wait();$('.who').click()
  }

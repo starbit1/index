@@ -66,16 +66,6 @@
    const install=dlg.querySelector('#installNow');install.hidden=!promptInstall
    install.onclick=async()=>{await promptInstall.prompt();promptInstall=null;install.hidden=true}
   }
-  if(dashboard){
-   const help=document.createElement('button')
-   help.id='guide';help.setAttribute('aria-label','Open Nova guide')
-   help.innerHTML='<img src="Icon.svg" width="26" alt=""> Nova'
-   help.onclick=()=>{
-    open('Nova · Quick guide')
-    dlg.insertAdjacentHTML('beforeend','<p>Choose a topic for a short walkthrough.</p><details><summary>How do I send to a username?</summary><p>Open Live wallet in a Base wallet browser. Connect, select Send and look up the recipient’s STARBIT ID. Confirm the full address with them before signing.</p><a href="live.html">Live wallet →</a></details><details><summary>How do I request USDC?</summary><p>Claim a username, link your Base wallet under My profile, then create an invoice from Business. Only acknowledge a payment after you verify it independently.</p><a href="business.html">Create a request →</a></details><details><summary>Which funds are real?</summary><p>Lite and Pro trades use demo balances. Your wallet signs real Base transactions. Never give a recovery phrase to another person or a website.</p></details><details><summary>How do I change the layout?</summary><p>Choose Customize above your dashboard to move or hide a widget. Use More to change navigation, or the three dots beside the balance actions to choose shortcuts.</p></details>')
-   }
-   document.body.append(help)
-  }
   if(navigator.serviceWorker&&location.protocol==='https:')navigator.serviceWorker.register('./sw.js').catch(()=>{})
  }
  document.addEventListener('DOMContentLoaded',mount)

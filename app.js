@@ -91,3 +91,8 @@ save();draw();show('Demo complete','<p>'+desc+'</p><button class=cta data-sb="hi
 }
 modal.oninput=update
 }
+
+window.novaSnapshot=()=>({hidden:hide,selected,markets:coins.map(([symbol,name,price,change],i)=>({
+ symbol,name,price,change,qty:hide?null:state.qty[i],fresh:fresh(i)&&feeds[i].time<=Date.now(),
+ hour:feeds[i].rows.at(-13)?.[4]
+}))})

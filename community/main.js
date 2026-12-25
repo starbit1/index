@@ -244,6 +244,6 @@ export default async ({req,res,error})=>{
  need(account.ok,'Complete account verification first.')
  const a=await account.json()
  need(a.$id===uid&&a.emailVerification&&a.status,'Verified email required.')
- return res.json(await run(uid,req.bodyJson,db,Array.isArray(a.labels)&&a.labels.includes("starbit-admin")))
+ return res.json(await run(uid,req.bodyJson,db,Array.isArray(a.labels)&&a.labels.includes("starbitAdmin")))
  }catch(e){return res.json({error:e instanceof RequestError?e.message.slice(0,150):'Unable to complete request. Check details and retry.'},400)}
 }
