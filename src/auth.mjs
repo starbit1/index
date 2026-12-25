@@ -1,9 +1,12 @@
-import {Account,Client,OAuthProvider} from 'appwrite'
+import QR from "qrcode"
+import {Functions,Account,Client,OAuthProvider} from 'appwrite'
 import {getAddress,verifyMessage,hexlify,toUtf8Bytes,randomBytes} from 'ethers'
-const api=new Account(new Client().setEndpoint('https://nyc.cloud.appwrite.io/v1').setProject('6b2e59a60030a77af6b2'))
+const client=new Client().setEndpoint('https://nyc.cloud.appwrite.io/v1').setProject('6b2e59a60030a77af6b2')
+const api=new Account(client)
 const root=new URL('./',location.href),googleState='starbit.oauth',walletKey='starbit.proof'
 const $=id=>document.getElementById(id),store=sessionStorage
 const mount=$('identity'),dialog=$('accountDialog')
+if(dialog)dialog.addEventListener('close',()=>{if(!dialog.open)dialog.replaceChildren()})
 let user=null,provider=null,epoch=0,expiry,working=false
 const text=(tag,value,cls)=>{const e=document.createElement(tag);e.textContent=value;if(cls)e.className=cls;return e}
 const button=(label,fn,cls)=>{const b=text('button',label,cls);b.type='button';b.onclick=fn;return b}
@@ -23,7 +26,7 @@ function setUser(p){
  clearTimeout(expiry);epoch++;user=p
  mount.replaceChildren()
  if(p){
- const b=button('',openProfile,'who');b.append(profile(p),text('span','▾'));b.setAttribute('aria-label','Profile for '+p.name);mount.append(b)
+ const b=button('',openProfile,'who');b.append(profile(p),text('span','▾'));b.setAttribute('aria-label','Profile for '+p.name);if(p.otherDevices)b.classList.add('deviceAlert');mount.append(b)
  }else mount.append(button('Sign in',login,'signin'))
  window.dispatchEvent(new CustomEvent('starbit-user',{detail:p?.id||''}))
 }
@@ -40,22 +43,24 @@ function login(){
  try{
  const state=hexlify(randomBytes(24)),success=new URL('auth.html',root)
  success.searchParams.set('request',state)
- store.setItem(googleState,JSON.stringify({state,time:Date.now(),live:location.pathname.endsWith('live.html')}))
+ store.setItem(googleState,JSON.stringify({state,time:Date.now(),page:location.pathname.split('/').pop()}))
  api.createOAuth2Token({provider:OAuthProvider.Google,success:success.href,failure:new URL('auth.html?failed=1',root).href})
  }catch{warn('Enable browser storage and try again.')}
  },'idaction google')
  const wallet=button('Sign in with wallet',walletLogin,'idaction')
  const info=document.createElement('details')
  info.append(text('summary','Restoring a wallet with a seed phrase?'),text('p','Use the recovery option inside your trusted wallet app. After restoring it, return here and choose Sign in with wallet. Never enter or share your recovery phrase on STARBIT.'))
- dialog.append(google,wallet,text('p','Google creates a STARBIT account. Wallet sign-in verifies an address in this tab for one hour. Neither option authorises a payment.'),info)
+ dialog.append(google,wallet,option('Use a passkey',()=>passkey(true)),text('p','Google creates a STARBIT account. Wallet sign-in verifies an address in this tab for one hour. Neither option authorises a payment.'),info)
 }
 function openProfile(){
  if(!user)return login()
  panel('My profile');dialog.append(profile(user))
  if(user.email)dialog.append(text('p',user.email,'idemail'))
  if(user.address)dialog.append(text('p',user.address,'idemail'))
- dialog.append(text('p',user.address?'Verified in this tab only. Sign in again when the session expires.':'Signed in with Google. Your email is visible only inside this profile.'))
+ dialog.append(text('p',user.address?'Verified in this tab only. Sign in again when the session expires.':'Signed in with Appwrite. Your email is visible only inside this profile.'))
  dialog.append(button('Sign out',logout,'idaction'))
+ if(user.otherDevices)dialog.append(text('p','New session detected on another device. Review your active sessions.','idwarn'))
+ if(!user.address)dialog.append(option('Security & devices',security),option('Username & P2P',()=>location.href='members.html'))
 }
 function detach(){
  clearTimeout(expiry)
@@ -106,10 +111,12 @@ async function googleProfile(){
  const ticket=epoch
  const a=await api.get()
  if(ticket!==epoch)return
- const p={id:'google-'+a.$id,name:a.name||'STARBIT member',email:a.email,type:'Member · Google'}
+ const p={id:'google-'+a.$id,name:a.name||'STARBIT member',email:a.email,type:'Member · STARBIT'}
  setUser(p)
+ watchSessions(p)
  try{
  const session=await api.getSession({sessionId:'current'})
+ if(user===p&&['google','passkey'].includes(session.provider)){p.type=session.provider==='google'?'Member · Google':'Member · Passkey';setUser(p)}
  if(session.provider!=='google'||!session.providerAccessToken)return
  const r=await fetch('https://www.googleapis.com/oauth2/v3/userinfo',{headers:{Authorization:'Bearer '+session.providerAccessToken},credentials:'omit',redirect:'error',referrerPolicy:'no-referrer'})
  if(!r.ok)return
@@ -133,9 +140,8 @@ async function callback(){
  if(!res.ok)throw Error()
  const fallback=res.headers.get('X-Fallback-Cookies');if(fallback)localStorage.setItem('cookieFallback',fallback)
  }
- await api.get()
  store.removeItem(walletKey)
- location.replace(new URL(flow.live?'live.html':'./',root).href)
+ location.replace(new URL(['members.html','live.html'].includes(flow.page)?flow.page:'./',root).href)
 }
 async function init(){
  if(!mount){try{await callback()}catch{$('result').textContent='Google sign-in was cancelled or could not finish. Return to STARBIT and try again.'}return}
@@ -144,6 +150,106 @@ async function init(){
  const proof=store.getItem(walletKey)
  if(proof){try{await accept(JSON.parse(proof),window.ethereum);return}catch{store.removeItem(walletKey)}}
  await googleProfile()
+ }catch(e){if(e.type==='user_more_factors_required')challenge()}
+}
+function option(label,handler){
+ return button(label,async e=>{
+ const b=e.currentTarget;b.disabled=true
+ try{await handler()}catch(err){
+ if(err?.type==='user_more_factors_required')return challenge()
+ warn(err?.name==='NotAllowedError'?'Request cancelled or unavailable on this device.':err?.code===429?'Too many attempts. Wait before retrying.':'Could not complete this step. Check your details and try again.')
+ }finally{b.disabled=false}
+ },'idaction secondary')
+}
+function input(label){
+ const i=document.createElement('input');i.className='field';i.placeholder=label;i.setAttribute('aria-label',label);i.autocomplete='off';return i
+}
+async function passkey(signin){
+ if(!window.PublicKeyCredential||!PublicKeyCredential.parseCreationOptionsFromJSON)return warn('This browser does not support passkeys. Use Google instead.')
+ if(signin){
+ const c=await api.createPasskeyToken()
+ const k=await navigator.credentials.get({publicKey:PublicKeyCredential.parseRequestOptionsFromJSON(c.publicKey)})
+ const t=await api.updatePasskeyToken({challengeId:c.$id,credential:k.toJSON()})
+ await api.createSession({tokenId:t.$id,secret:t.secret})
+ dialog.close();await googleProfile()
+ }else{
+ const c=await api.createPasskey({name:'STARBIT '+new Date().toLocaleDateString()})
+ const k=await navigator.credentials.create({publicKey:PublicKeyCredential.parseCreationOptionsFromJSON(c.publicKey)})
+ await api.updatePasskeyVerification({passkeyId:c.passkeyId,credential:k.toJSON()})
+ await security()
+ }
+}
+async function watchSessions(p){
+ try{
+ const list=await api.listSessions(),k='starbit.devices.'+p.id
+ if(user!==p||!list.sessions)return
+ const others=list.sessions.filter(d=>!d.current).map(d=>d.$id)
+ const old=JSON.parse(localStorage.getItem(k)||'[]')
+ if(others.some(id=>!old.includes(id))){
+ p.otherDevices=true
+ mount.querySelector('button')?.classList.add('deviceAlert')
+ }
  }catch{}
 }
+async function security(){
+ const [a,devices,keys]=await Promise.all([api.get(),api.listSessions(),api.listPasskeys().catch(()=>({passkeys:[]}))])
+ if(!user||user.address)return
+ user.otherDevices=false
+ mount.querySelector('button')?.classList.remove('deviceAlert')
+ localStorage.setItem('starbit.devices.'+user.id,JSON.stringify(devices.sessions.filter(d=>!d.current).map(d=>d.$id)))
+ panel('Account security')
+ dialog.append(text('p','Two-step verification · '+(a.mfa?'Enabled':'Off')))
+ if(!a.mfa)dialog.append(option('Set up authenticator',setupMfa))
+ dialog.append(option('Add a passkey',()=>passkey(false)))
+ for(const k of keys.passkeys)dialog.append(option('Remove '+k.name,async()=>{if(confirm('Remove this passkey?')){await api.deletePasskey({passkeyId:k.$id});await security()}}))
+ dialog.append(text('h3','Active sessions'))
+ for(const d of devices.sessions){
+ dialog.append(text('p',[d.clientName,d.osName,d.countryName,new Date(d.$createdAt).toLocaleString(),d.current?'This session':''].filter(Boolean).join(' · ')))
+ if(!d.current)dialog.append(option('Sign out this device',async()=>{await api.deleteSession({sessionId:d.$id});await security()}))
+ }
+ dialog.append(option('Sign out other devices',async()=>{if(confirm('End all other STARBIT sessions?')){await api.deleteSessions({current:false});await security()}}))
+ dialog.append(option('Lock this session',async()=>{if(confirm('Sign out and require a new login on this device?'))await logout()}))
+}
+async function setupMfa(){
+ const f=await api.listMfaFactors()
+ panel('Two-step verification')
+ if(f.totp)return backup()
+ const a=await api.createMfaAuthenticator({type:'totp'})
+ const canvas=document.createElement('canvas'),otp=input('Six-digit code')
+ dialog.append(text('p','Scan with your authenticator. Keep the setup key private.'),canvas,text('p',a.secret,'idemail'),otp,option('Verify authenticator',async()=>{
+ await api.updateMfaAuthenticator({type:'totp',otp:otp.value.trim()});await backup()
+ }))
+ await QR.toCanvas(canvas,a.uri,{width:195})
+}
+async function backup(){
+ panel('Recovery codes')
+ const f=await api.listMfaFactors()
+ const codes=f.recoveryCode?await api.getMfaRecoveryCodes():await api.createMfaRecoveryCodes()
+ const saved=document.createElement('input');saved.type='checkbox';saved.id='saved'
+ const label=text('label',' I saved these codes offline.');label.htmlFor='saved'
+ dialog.append(text('p','Save these single-use recovery codes privately before enabling two-step verification.'),text('pre',codes.recoveryCodes.join('\n')),saved,label,option('Enable two-step verification',async()=>{
+ if(!saved.checked)return warn('Save the codes first.')
+ await api.updateMFA({mfa:true});await security()
+ }))
+}
+function challenge(){
+ panel('Verify your sign-in')
+ const otp=input('Authenticator or recovery code')
+ const verify=async factor=>{
+ const c=await api.createMfaChallenge({factor})
+ await api.updateMfaChallenge({challengeId:c.$id,otp:otp.value.trim()})
+ dialog.close();await googleProfile()
+ }
+ dialog.append(otp,option('Verify authenticator code',()=>verify('totp')),option('Use recovery code',()=>verify('recoverycode')),option('Cancel sign-in',logout))
+}
+const functions=new Functions(client)
+async function community(action,data={}){
+ if(!user||user.address)throw Error('Sign in with a verified Google account or passkey.')
+ const response=await functions.createExecution({functionId:'starbit-community',body:JSON.stringify({...data,action}),headers:{'content-type':'application/json'},async:false})
+ const result=JSON.parse(response.responseBody)
+ if(result.error)throw Error(result.error)
+ return result
+}
+window.starbit={community,login,get member(){return !!user&&!user.address},get id(){return user?.id||''}}
+
 init()

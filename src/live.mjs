@@ -50,6 +50,9 @@ function activity(){
  box.textContent=r.name+' · '+(r.status||'Submitted')
  a.href='https://basescan.org/tx/'+r.hash;a.target='_blank';a.rel='noopener noreferrer';a.textContent='View on BaseScan ↗'
  box.append(a);panel.append(box)
+ if(r.status==='Confirmed'||r.status==='Failed'){
+ const b=document.createElement('button');b.className='plain';b.textContent='Download record';b.onclick=()=>run(()=>receipt(r.hash));box.append(b)
+ }
  }
  if(account){const a=document.createElement('a');a.textContent='All wallet activity ↗';a.href='https://basescan.org/address/'+account;a.target='_blank';a.rel='noopener noreferrer';panel.append(a)}
 }
@@ -186,11 +189,12 @@ function render(){
  }
  if(mode==='Send'){
  panel.innerHTML=unitPicker+'<label>Recipient wallet<input id="recipient" autocomplete="off" placeholder="0x…"></label>'+amountBox+'<button id="send">Review transfer</button>'
- action('send',send)
+ recipientTools();action('send',send)
  }else if(mode==='Receive'){
  panel.innerHTML='<h2>Receive on Base</h2><p>Send only ETH or native USDC using the Base network. This QR contains your wallet address only. Select Base separately in the sending wallet.</p><canvas id="qr"></canvas><div class="code" id="address"></div><button id="copy">Copy address</button>'
  el('address').textContent=account;copy('copy',account)
  QR.toCanvas(el('qr'),account,{width:220,margin:4}).catch(()=>note('QR unavailable. Verify and copy the full address.',true))
+ requestTools()
  }else if(mode==='Swap'){
  panel.innerHTML='<h2>Swap on Uniswap</h2>'+unitPicker+amountBox+'<p id="route"></p><p>0.5% slippage limit · ETH for gas · USDC sales may need a separate token approval.</p><button id="exchange">Review swap</button><button id="revoke" class="plain">Revoke Uniswap USDC allowance</button>'
  el('unit').onchange=()=>el('route').textContent=v('unit')==='ETH'?'You will receive native USDC.':'You will receive ETH.'
@@ -217,3 +221,73 @@ setInterval(()=>{if(account&&!busy&&!document.hidden)refresh().catch(()=>{if(acc
 render();activity()
 
 window.addEventListener('starbit-logout',()=>{if(connected)disconnect()})
+
+import jsQR from 'jsqr'
+function recipientTools(){
+ const div=document.createElement('div')
+ div.innerHTML='<div class="addrTools"><input id="handle" placeholder="@username" aria-label="STARBIT username"><button class="plain" id="lookup">Look up</button></div><select id="contacts" aria-label="Saved addresses"><option value="">Saved recipients</option></select><label class="scan">Scan a QR image<input id="image" type="file" accept="image/jpeg,image/png,image/webp" capture="environment"></label>'
+ el('recipient').parentElement.before(div)
+ const tools=document.createElement('div')
+ tools.innerHTML='<div class="addrTools"><input id="nickname" placeholder="Recipient label" aria-label="Recipient label"><button id="keep" class="plain">Save locally</button></div><button class="plain" id="forget" hidden>Forget recipient</button>'
+ el('recipient').parentElement.after(tools)
+ const contacts=load('contacts')
+ function populate(){
+ const select=el('contacts');select.length=1
+ contacts.forEach((c,i)=>select.add(new Option(c.label+' · '+c.address.slice(-6),i)))
+ el('forget').hidden=true
+ }
+ function assign(a){el('recipient').value=addr(a);note('Check the full Base address with the recipient before continuing.')}
+ populate()
+ el('contacts').onchange=()=>{const x=v('contacts');el('forget').hidden=x==='';if(x!=='')assign(contacts[Number(x)].address)}
+ action('lookup',async s=>{
+ const username=v('handle').replace(/^@/,'').toLowerCase()
+ const r=await window.starbit.community('resolve',{handle:username})
+ guard(s);assign(r.address);el('nickname').value='@'+username
+ })
+ action('keep',async()=>{
+ const address=addr(v('recipient')),label=v('nickname')
+ check(label&&label.length<45,'Choose a short label.')
+ check(!contacts.some(c=>c.label===label||c.address===address),'Recipient or label already saved.')
+ contacts.push({address,label});save('contacts',contacts);populate();note('Saved on this browser for this wallet.')
+ })
+ action('forget',async()=>{
+ const i=v('contacts');if(i!==''&&confirm('Forget this saved recipient?')){contacts.splice(Number(i),1);save('contacts',contacts);populate();el('recipient').value=''}
+ })
+ el('image').onchange=()=>run(async s=>{
+ const f=el('image').files[0];check(f&&f.size<10000000,'Select an image smaller than 10 MB.')
+ const bmp=await createImageBitmap(f),canvas=document.createElement('canvas'),ctx=canvas.getContext('2d')
+ const scale=Math.min(1,1400/Math.max(bmp.width,bmp.height))
+ canvas.width=bmp.width*scale;canvas.height=bmp.height*scale;ctx.drawImage(bmp,0,0,canvas.width,canvas.height);bmp.close()
+ const qr=jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height)
+ const data=qr?.data||''
+ const match=data.match(/^(?:ethereum:)?(0x[a-f0-9]{40})(?:@8453(?:\?value=\d+)?)?$/i)
+ const erc=data.match(/^ethereum:(0x[a-f0-9]{40})@8453\/transfer\?address=(0x[a-f0-9]{40})&uint256=\d+$/i)
+ guard(s);check(match||erc&&getAddress(erc[1])===USDC,'Use a wallet address or a supported Base request QR.')
+ assign(match?match[1]:erc[2]);el('n').value='';if(erc)el('unit').value='USDC';else if(data.includes('@8453'))el('unit').value='ETH'
+ note('Only the address was imported. Verify the network and enter the amount yourself.')
+ })
+}
+function requestTools(){
+ el('panel').insertAdjacentHTML('beforeend','<details><summary>Request a specific amount</summary>'+unitPicker+amountBox+'<button id="makeRequest">Create payment QR</button><div id="payment"></div></details>')
+ const clear=()=>el('payment').replaceChildren()
+ el('unit').onchange=el('n').oninput=clear
+ action('makeRequest',async()=>{
+ const unit=v('unit'),n=amount(v('n'),unit)
+ const uri=unit==='ETH'?'ethereum:'+account+'@8453?value='+n:'ethereum:'+USDC+'@8453/transfer?address='+account+'&uint256='+n
+ const canvas=document.createElement('canvas'),p=document.createElement('p'),button=document.createElement('button')
+ await QR.toCanvas(canvas,uri,{width:240,margin:4})
+ p.textContent='Request '+fmt(n,unit)+' on Base. Use a compatible wallet. This is not proof of payment.'
+ button.id='copyPay';button.textContent='Copy payment request';el('payment').replaceChildren(p,canvas,button);copy('copyPay',uri)
+ })
+}
+async function receipt(hash){
+ const r=await request('eth_getTransactionReceipt',[hash])
+ check(r&&r.transactionHash.toLowerCase()===hash.toLowerCase(),'No confirmed receipt yet.')
+ const body=['STARBIT • Base transaction record','Hash '+hash,'Block '+BigInt(r.blockNumber),'From '+r.from,'Contract or destination '+r.to,'Status '+(BigInt(r.status)===1n?'Confirmed':'Failed'),'Execution fee '+fmt(BigInt(r.gasUsed)*BigInt(r.effectiveGasPrice),'ETH'),'Verify amount and network fees at https://basescan.org/tx/'+hash]
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body.join('\n')],{type:'text/plain'}));a.download='STARBIT-'+hash.slice(0,12)+'.txt';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)
+}
+el('switchAccount').onclick=()=>run(async()=>{
+ check(window.ethereum,'Open in a compatible wallet browser.')
+ await window.ethereum.request({method:'wallet_requestPermissions',params:[{eth_accounts:{}}]})
+ if(connected)disconnect();await connect()
+})

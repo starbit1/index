@@ -2,11 +2,11 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://nyc.cloud.appwrite.io https://www.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
 <title>STARBIT • Base wallet</title><link rel="icon" href="Icon.svg"><link rel="stylesheet" href="live.css"><link rel="stylesheet" href="auth.css"></head>
-<body><header><div class="wrap row"><a href="./"><img width="152" src="Primary.svg" alt="STARBIT"></a><a href="./">Back to demo</a><div id="identity"></div></div></header>
+<body><header><div class="wrap row"><a href="./"><img width="152" src="Primary.svg" alt="STARBIT"></a><a href="./">Overview</a><a href="members.html">P2P market</a><div id="identity"></div></div></header>
 <main class="wrap"><div class="row"><h1>Live wallet</h1><strong class="badge">● Base mainnet</strong></div>
 <p class="notice">Real funds · Check the address, amounts and fees in your wallet. Confirmed transfers cannot be reversed. Never enter a recovery phrase here.</p>
 <section class="hero"><div class="row"><div><small>Connected address</small><div id="account">No wallet connected</div></div><button id="connect">Connect wallet</button></div>
-<div class="totals"><div><small>Ether · gas balance</small><h2 id="eth">— ETH</h2></div><div><small>USD Coin · native</small><h2 id="usdc">— USDC</h2></div></div></section>
+<button class="plain" id="switchAccount">Choose wallet account</button><div class="totals"><div><small>Ether · gas balance</small><h2 id="eth">— ETH</h2></div><div><small>USD Coin · native</small><h2 id="usdc">— USDC</h2></div></div></section>
 <p role="status" id="message"></p>
 <div class="grid"><section><nav id="tabs"></nav><div id="panel"></div></section>
 <aside><section><div class="row"><h3>On-chain activity</h3><button id="refresh" class="plain">Refresh</button></div><div id="activity"></div></section>

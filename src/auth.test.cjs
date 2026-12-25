@@ -18,6 +18,8 @@ function setup(google=false){
  if(!google)return Response.json({message:'Guest',code:401},{status:401})
  if(options?.method==='DELETE'){google=false;return new Response(null,{status:204})}
  if(String(url).includes('googleapis'))return Response.json({picture:'https://lh3.googleusercontent.com/test'})
+ if(String(url).endsWith('/sessions'))return Response.json({sessions:[{current:true,clientName:'Test browser',osName:'Test OS',$createdAt:new Date().toISOString()}]})
+ if(String(url).includes('/passkeys'))return Response.json({passkeys:[]})
  if(String(url).includes('/sessions/current'))return Response.json({provider:'google',providerAccessToken:'example'})
  return Response.json({name:'Test User',email:'test@example.com',$id:'test'})
  }
@@ -38,6 +40,10 @@ function setup(google=false){
  assert(!$('.signin'));assert(!$('.who').textContent.includes('@'))
  if(google)assert($('.portrait img'),'missing image')
  $('.who').click();assert($('.idemail').textContent.includes(google?'@':wallet.address))
+ if(google){
+ $('.secondary').click();await wait();assert($('#accountDialog').textContent.includes('Test browser'))
+ assert($('#accountDialog').textContent.includes('Add a passkey'));$('.idclose').click();await wait();$('.who').click()
+ }
  $('.idaction').click();await wait();assert($('.signin'))
  w.close()
  }

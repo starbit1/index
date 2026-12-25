@@ -3,15 +3,18 @@
     "appwrite": "^30.1.0",
     "esbuild": "^0.25.12",
     "ethers": "^6.18.0",
+    "jsqr": "^1.4.0",
     "qrcode": "^1.5.4"
   },
   "scripts": {
-    "build": "esbuild src/live.mjs src/auth.mjs --bundle --platform=browser --minify --outdir=dist",
+    "build": "esbuild src/live.mjs src/auth.mjs src/members.mjs --bundle --platform=browser --minify --outdir=dist",
     "test": "node src/verify.mjs",
     "test:wallet": "node src/wallet.test.cjs",
-    "test:auth": "node src/auth.test.cjs"
+    "test:auth": "node src/auth.test.cjs",
+    "test:release": "node src/desk.test.cjs && node src/community.test.mjs && node src/auth.test.cjs && node src/wallet.test.cjs"
   },
   "devDependencies": {
     "jsdom": "^26.1.0"
-  }
+  },
+  "version": "0.7.0"
 }

@@ -11,8 +11,8 @@ function renderView(){
  <div id=plot></div></section>
  <aside><section><div class=row><h2>Markets</h2><small>24h · ${state.fx}</small></div><div id=pairs></div></section>
  <section><div class=row><b>Demo balance</b><b>${hide?'••••':qty(state.qty[selected])} ${c[0]}</b></div><button class=cta onclick="openOrder(0,selected)">Trade ${c[0]}</button></section></aside></div>
- <footer>Kraken USD markets · Local conversions are estimates · Simulated trades and balances</footer>`
- updateView()
+ ${desk()}<footer>Kraken USD markets · Local conversions are estimates · Simulated trades and balances</footer>`
+ updateView();mountDesk()
 }
 function toggleStar(){
  state.stars=state.stars.includes(selected)?state.stars.filter(x=>x!==selected):state.stars.concat(selected)
@@ -21,7 +21,7 @@ function toggleStar(){
 function updateView(){
  if(page!==5||!$('#pairs'))return
  $('#pairs').innerHTML=coins.map((c,i)=>`<button class="pair ${i===selected?'chosen':''}" onclick="assetDetail(${i})"><span class=asset><span class=coin style="background:${c[4]}">${c[5]}</span>${c[0]}</span><span>${feeds[i].rows.length?chartPrice(c[2]):'—'}<small class="${c[3]>=0?'pos':'neg'}">${feeds[i].status==='Live'?(c[3]>0?'+':'')+num(c[3])+'%':feeds[i].status}</small></span></button>`).join('')
- plot(selected)
+ plot(selected);indicators()
 }
 function streaming(i){return socket?.readyState===1&&socket.active===i&&Date.now()-beat<12000&&feeds[i].status==='Live'}
 function stopStream(){

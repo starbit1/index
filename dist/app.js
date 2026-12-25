@@ -15,6 +15,7 @@ function restoreDemo(){
  const d=JSON.parse(localStorage.getItem(demoKey))
  if(!d||!Object.hasOwn(fx,d.fx)||!Array.isArray(d.qty)||d.qty.length!==6||!d.qty.every(n=>Number.isFinite(n)&&n>=0)||!Array.isArray(d.stars)||!d.stars.every(i=>Number.isInteger(i)&&i>=0&&i<6)||!Array.isArray(d.history))return
  d.history=d.history.filter(h=>h&&[h.title,h.amount,h.time].every(val=>typeof val==='string'&&!/[<>]/.test(val)))
+ d.rules=Array.isArray(d.rules)?d.rules.filter(r=>r&&strategies.includes(r.kind)&&Number.isInteger(r.i)&&r.i>=0&&r.i<6&&Number.isFinite(r.price)&&r.price>0&&Number.isFinite(r.size)&&r.size>=0):[]
  state=d
  }catch{}
 }
@@ -22,7 +23,7 @@ restoreDemo()
 window.addEventListener('starbit-user',e=>{
  const key=e.detail?'starbit1.'+e.detail:'starbit1'
  if(demoKey===key)return
- modal.close();demoKey=key;restoreDemo();draw()
+ document.getElementById("priceToast")?.remove();modal.close();demoKey=key;restoreDemo();draw()
 })
 function save(){try{localStorage.setItem(demoKey,JSON.stringify(state))}catch{}}
 const num=(n,d=2)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d}),money=n=>'$'+num(n*fx[state.fx]),qty=n=>Number(n.toFixed(8)).toString(),val=i=>coins[i][2]*state.qty[i],total=()=>coins.reduce((a,c,i)=>a+val(i),0),safe=n=>hide?'••••':money(n)
@@ -44,7 +45,7 @@ return `<section><div class=row><h2>My assets</h2>${page===3?'':`<button class=l
 function historyList(){return '<section><h2>Transaction history</h2>'+(state.history.map(h=>`<div class="entry row"><span><b>${h.title}</b><small>${h.time} · Demo</small></span><span class=right>${hide?'••••':h.amount}</span></div>`).join('')||'<p>No activity yet. Try a demo trade or receive a test payment.</p>')+'</section>'}
 function go(i){if(i==2)return openOrder(0);page=i;tab=0;draw();switchStream();scrollTo(0,0)}
 function draw(){
-$('nav').innerHTML=pages.map((t,i)=>`<button class="${page==i?'on':''}" onclick="go(${i})">${t}</button>`).join('')
+$('nav').innerHTML=pages.map((t,i)=>`<button class="${page==i?'on':''}" onclick="go(${i})">${t}</button>`).join('')+'<button onclick="location.href=&quot;members.html&quot;">P2P</button>'
 $('#currency').innerHTML=Object.keys(fx).map(c=>`<option ${c===state.fx?'selected':''}>${c}</option>`).join('')
 if(page===5)return renderView()
 $('main').innerHTML=`<div class=row><h1>${pages[page]}</h1><button class=demo onclick="profile()">Demo mode</button></div>${page==0||page==3?hero():'<br>'}`+(page==4?historyList():`<div class=grid>${page==3?historyList():markets()}${wallet()}</div>`)+'<footer>STARBIT demo · Simulated funds and local rates · Use Live wallet for Base transactions</footer>'}
