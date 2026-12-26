@@ -24,6 +24,7 @@ async function test(page,allowed){
  try{
  w.eval(read('office.js'));await wait()
  if(page==='business.html'){
+  assert(q('#reportExport'));assert(q('.statLines'))
   q('#amount').value='12';q('#person').value='@Anna';q('#memo').value='Books'
   q('#issue').click();await wait()
   assert.equal(q('#qr').width,210);assert(q('#paid'));q('#paid').click();await wait()
@@ -31,6 +32,8 @@ async function test(page,allowed){
  }else if(!allowed){
   assert(!q('#queue'));assert(w.document.body.textContent.includes('Administrator access required'))
  }else{
+  q('#risks').click();assert(q('#queue').textContent.includes('No matching'))
+  q('#pending').click();assert(q('#queue').textContent.includes('Impersonation'))
   q('#queue button').click();await wait();assert(!q('#queue img'));assert(q('#queue').textContent.includes('onerror'))
   q('#queue button').click();await wait();assert(q('#queue').textContent.includes('In review'));assert(calls.includes('moderate'))
  }

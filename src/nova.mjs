@@ -27,7 +27,7 @@ function reset(){
  input.value=''
  bubble('What would you like to check? I can explain a chart, review exposure or flag suspicious messages. Paraphrase any offer and leave out personal details.','reply')
 }
-const links={desk:['index.html#pro','Trading desk'],send:['live.html','Live wallet'],receive:['business.html','Business']}
+const links={desk:['index.html#pro','Trading desk'],send:['index.html#send','Practice sending'],receive:['business.html','Business']}
 function ask(value){
  const question=value.trim()
  input.value=''
@@ -52,7 +52,7 @@ function ask(value){
  }
  log.scrollTop=log.scrollHeight
 }
-for(const title of (location.pathname.endsWith('wallet.html')?['Wallet changes','Scam check','Request USDC']:['Market snapshot','Portfolio breakdown','24h drawdown','What if BTC drops 10%?','Scam check'])){
+for(const title of (location.pathname.endsWith('wallet.html')?['Wallet changes','Scam check','Request USDC']:['Market snapshot','Portfolio breakdown','What are fees?','How to send money','Scam check'])){
  const btn=create('button')
  btn.textContent=title
  btn.onclick=()=>ask(title)

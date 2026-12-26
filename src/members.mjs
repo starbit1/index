@@ -31,9 +31,9 @@ function show(s){
  if(s==='Listings')board();else if(s==='Inbox')inbox();else if(s==='Safety')safety().catch(e=>{if(screen==='Safety'){el('content')?.replaceChildren();say(e.message)}});else settings()
 }
 function board(){
- el('content').innerHTML=`<div class=grid><section><div class=row><h2>USDC offers</h2><button id=reload class=plain>Refresh</button></div><p>Filters show the advertiser’s side. Listings expire in 24 hours.</p><div class=tools><select id=side aria-label="Offer type">${opts(['All sides','Buy','Sell','Mine'])}</select><select id=currency aria-label="Quote currency">${opts(['All currencies',...money])}</select><select id=country aria-label="Region">${opts(['All regions',...countries])}</select></div><div id=ads>Loading…</div></section>
+ el('content').innerHTML=`<div class=grid><section><div class=row><h2>USDC offers</h2><button id=reload class=plain>Refresh</button></div><p>Compare the advertiser’s prices. Listings expire in 24 hours.</p><div class=tools><select id=side aria-label="Offer type">${opts(['All sides','Buy','Sell','Mine'])}</select><select id=currency aria-label="Quote currency">${opts(['All currencies',...money])}</select><select id=country aria-label="Region">${opts(['All regions',...countries])}</select></div><label>Sort within each currency<select id=sortBy><option>Newest</option><option>Lowest price</option><option>Highest price</option></select></label><p id=count></p><div id=ads>Loading…</div></section>
  <section><h2>Post a listing</h2><p>Up to five active offers per member.</p><label>I want to<select id=direction>${opts(['Buy','Sell'])}</select></label><label>USDC quantity<input id=amount inputmode=decimal placeholder="100"></label><label>Price per USDC<input id=price inputmode=decimal placeholder="2.70"></label><label>Currency<select id=fiat>${opts(money)}</select></label><label>Region<select id=region>${opts(countries)}</select></label><button id=publish class=wide>Publish to members</button></section></div>`
- for(const k of ['side','currency','country'])el(k).onchange=filter
+ for(const k of ['side','currency','country','sortBy'])el(k).onchange=filter
  async function refresh(){items=(await call('list')).items;filter()}
  on('reload',refresh)
  on('publish',async()=>{await call('publish',{side:val('direction'),amount:val('amount'),price:val('price'),currency:val('fiat'),country:val('region')});show('Listings')})
@@ -42,7 +42,10 @@ function board(){
 function filter(){
  if(!el('ads'))return
  const rows=items.filter(x=>(val('side')==='All sides'||val('side')===x.side||val('side')==='Mine'&&x.mine)&&(val('currency')==='All currencies'||val('currency')===x.currency)&&(val('country')==='All regions'||val('country')===x.country)&&Date.now()<x.expires)
- el('ads').innerHTML=rows.map((x,i)=>`<div class="item row"><div><b>@${esc(x.name)} · ${esc(x.country)}</b><strong>${esc(x.side)} ${esc(x.amount)} USDC</strong>${esc(x.price)} ${esc(x.currency)} per USDC<small> · Expires ${new Date(x.expires).toLocaleString()}</small></div><div class=actions>${x.mine?'':'<button class=plain id="report'+i+'">Report</button>'}<button id="ad${i}">${x.mine?'Close':'Message'}</button></div></div>`).join('')||'<p>No matching offers yet. Try another region or post your own.</p>'
+ const direction=el('sortBy').selectedIndex
+ rows.sort((a,b)=>direction?a.currency.localeCompare(b.currency)||(direction===1?1:-1)*(Number(a.price)-Number(b.price)):b.expires-a.expires)
+ el('count').textContent=rows.length+' active '+(rows.length===1?'listing':'listings')
+ el('ads').innerHTML=rows.map((x,i)=>`<div class="item row"><div><b>@${esc(x.name)} · ${esc(x.country)}</b><strong>${esc(x.side)} ${esc(x.amount)} USDC</strong>${esc(x.price)} ${esc(x.currency)} per USDC<small>Full amount · ${(Number(x.amount)*Number(x.price)).toFixed(2)} ${esc(x.currency)}</small><small> · Expires ${new Date(x.expires).toLocaleString()}</small></div><div class=actions>${x.mine?'':'<button class=plain id="report'+i+'">Report</button>'}<button id="ad${i}">${x.mine?'Close':'Message'}</button></div></div>`).join('')||'<p>No matching offers yet. Try another region or post your own.</p>'
  rows.forEach((x,i)=>{if(!x.mine)on('report'+i,()=>report(x.name,{listing:x.id}))})
  rows.forEach((x,i)=>on('ad'+i,async()=>{if(!x.mine){partner=x.name;show('Inbox')}else if(confirm('Close this listing?')){await call('close',{id:x.id});show('Listings')}}))
 }

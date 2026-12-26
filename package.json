@@ -7,7 +7,7 @@
     "qrcode": "^1.5.4"
   },
   "scripts": {
-    "build": "esbuild src/live.mjs src/auth.mjs src/members.mjs src/wallet.mjs src/office.mjs src/nova.mjs --bundle --platform=browser --minify --outdir=dist",
+    "build": "esbuild src/live.mjs src/auth.mjs src/members.mjs src/wallet.mjs src/office.mjs src/nova.mjs --bundle --platform=browser --minify --outdir=dist && esbuild src/scan.mjs --bundle --format=esm --minify --outfile=dist/scan.js",
     "test": "node src/verify.mjs",
     "test:wallet": "node src/wallet.test.cjs",
     "test:auth": "node src/auth.test.cjs",
@@ -16,5 +16,5 @@
   "devDependencies": {
     "jsdom": "^26.1.0"
   },
-  "version": "0.9.7"
+  "version": "2.0.0"
 }

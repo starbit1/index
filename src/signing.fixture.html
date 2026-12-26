@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: https://*.googleusercontent.com; connect-src 'self' https://nyc.cloud.appwrite.io https://www.googleapis.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer"><meta name="theme-color" content="#053634"><script src="transport.js"></script><title>STARBIT • Base wallet</title><link rel="icon" href="Icon.svg"><link rel="stylesheet" href="live.css"><link rel="stylesheet" href="auth.css"><link rel=manifest href="app.webmanifest"><link rel="stylesheet" href="studio.css"><script src="shell.js"></script></head>
+<body><header><div class="wrap row"><a href="./"><img width="152" src="Primary.svg" alt="STARBIT"></a><a href="wallet.html">My wallets</a><a href="members.html">P2P market</a><div id="identity"></div></div></header>
+<main class="wrap"><div class="row"><h1>Live wallet</h1><strong class="badge">● Base mainnet</strong></div>
+<p class="notice">Real funds · Check the address, amounts and fees in your wallet. Confirmed transfers cannot be reversed. Never enter a recovery phrase here.</p>
+<section class="hero"><div class="row"><div><small>Connected address</small><div id="account">No wallet connected</div></div><button id="connect">Connect wallet</button></div>
+<button class="plain" id="switchAccount">Choose wallet account</button><div class="totals"><div><small>Ether · gas balance</small><h2 id="eth">— ETH</h2></div><div><small>USD Coin · native</small><h2 id="usdc">— USDC</h2></div></div></section>
+<p role="status" id="message"></p>
+<div class="grid"><section><nav id="tabs"></nav><div id="panel"></div></section>
+<aside><section><div class="row"><h3>On-chain activity</h3><button id="refresh" class="plain">Refresh</button></div><div id="activity"></div></section>
+<section><h3>Before you sign</h3><p>Use a browser wallet such as MetaMask with Base selected. Keep ETH for network fees. STARBIT has no access to your keys.</p><p>Only ETH and native USDC on Base are supported here. Demo assets and demo QR codes have no value.</p><a href="https://basescan.org/token/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913" target="_blank" rel="noopener noreferrer">Verify the USDC contract ↗</a></section></aside></div>
+</main><dialog><h2 id="heading"></h2><div id="summary"></div><button id="confirm">Continue in wallet</button><button id="cancel" class="plain">Cancel</button></dialog>
+<script src="live.js"></script><dialog id="accountDialog" aria-label="STARBIT account"></dialog><script src="auth.js"></script></body></html>

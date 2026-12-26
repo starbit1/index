@@ -13,7 +13,7 @@ document.addEventListener('click',e=>{
  if(arg&&action!=='edit'&&action!=='hours'&&!/^[0-5]$/.test(arg))return
  switch(action){
  case 'profile':return profile()
- case 'hide':hide=!hide;return draw()
+ case 'hide':hide=!hide;sb.write('private',hide?'yes':'no');return draw()
  case 'close':return modal.close()
  case 'history':modal.close();return go(4)
  case 'clear':state=initial();save();modal.close();return go(0)

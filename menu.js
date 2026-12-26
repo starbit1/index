@@ -1,6 +1,6 @@
 const starMenu=(()=>{
  const labels=['Overview','Markets','Trade','Demo wallet','Activity','Charts','P2P','Wallet','Pay']
- const defaults=[0,1,5,6,7],key='starbit.menu.v1'
+ const defaults=[0,1,2,6,7],key='starbit.menu.v1'
  let pins=[...defaults]
  try{
  const saved=JSON.parse(localStorage.getItem(key))
@@ -26,16 +26,27 @@ const starMenu=(()=>{
   const more=button('More',openMenu)
   if(!pins.includes(page))more.className='on'
   for(const b of [...buttons,more])if(window.sb)b.insertAdjacentHTML('afterbegin',sb.glyph(b.textContent))
-  nav.replaceChildren(...buttons,more)
+  nav.replaceChildren(...buttons)
+  const trigger=document.getElementById("moreMenu");if(trigger)trigger.onclick=openMenu
  }
  function openMenu(){
-  show('Menu','<div id="menuItems"></div><button class="cta" id="editMenu">Customize menu</button>')
+  show('Menu','<div id="menuItems"></div><div class=pref2><button class=plain id=estimate>Currency calculator</button><button data-extra="learn" class=plain>Learn</button><button class=plain data-extra="help">Help</button></div><button class="cta" id="editMenu">Customize menu</button>')
   const list=document.getElementById('menuItems')
   for(const n of [...pins,...labels.map((_,i)=>i).filter(n=>!pins.includes(n))]){
    const b=button(labels[n],()=>visit(n));if(n===page)b.className='selected'
    list.append(b)
   }
   document.getElementById('editMenu').onclick=()=>editor([...pins])
+  document.getElementById('estimate').onclick=()=>{
+   const options=Object.keys(fx).map(k=>'<option>'+k+'</option>').join('')
+   show('Currency calculator','<p>Compare estimated Caribbean currency values. No money is sent.</p><label>Amount<input type=number min=0 id=estimateAmount class=field value=100></label><div class=row><label>From<select class=field id=fxFrom>'+options+'</select></label><label>To<select class=field id=fxTo>'+options+'</select></label></div><h2 id=estimateResult role=status></h2><p>Fixed practice rates exclude fees. Local bank transfers, cash collection and remittances are unavailable.</p>')
+   $('#fxFrom').value='USD';$('#fxTo').value=state.fx==='USD'?'XCD':state.fx
+   const calculate=()=>{
+    const n=Number($('#estimateAmount').value)
+    $('#estimateResult').textContent=n>0&&n<=1e9?'≈ '+num(n*fx[$('#fxTo').value]/fx[$('#fxFrom').value])+' '+$('#fxTo').value:'Enter an amount up to 1 billion.'
+   }
+   modal.oninput=calculate;calculate()
+  }
  }
  function editor(draft){
   show('Customize menu','<p id="pinCount"></p><div id="menuRows"></div><div class="menuBottom"><button id="resetPins">Restore defaults</button><button id="savePins">Save menu</button></div><p role="status" id="pinError"></p>')

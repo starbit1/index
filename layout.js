@@ -1,11 +1,11 @@
 const studio=(()=>{
  const svg=window.sb.glyph
- const groups={lite:['Markets','Portfolio','Activity'],pro:['Chart','Markets','Tools'],quick:['Trade','Send','Receive','Charts','Activity']}
- const defaults={lite:[0,1,2],pro:[0,1,2],quick:[0,1,2]}
+ const groups={lite:['Watchlist','Portfolio','Activity'],pro:['Chart','Markets','Tools'],quick:['Trade','Send','Receive','Charts','Activity','Buy','Sell','Convert']}
+ const defaults={lite:[0,1,2],pro:[0,1,2],quick:[1,2,5,6]}
  const find=k=>{
   try{
    const a=JSON.parse(sb.read('layout.'+k,'null'))
-   if(Array.isArray(a)&&a.length&&new Set(a).size===a.length&&a.every(i=>Number.isInteger(i)&&groups[k][i])&&(k!=='quick'||a.length<=3))return a
+   if(Array.isArray(a)&&a.length&&new Set(a).size===a.length&&a.every(i=>Number.isInteger(i)&&groups[k][i])&&(k!=='quick'||a.length<=4))return a
   }catch{}
   return defaults[k].slice()
  }
@@ -13,7 +13,7 @@ const studio=(()=>{
  function editor(k){
   let list=find(k)
   const labels=groups[k]
-  show(k==='quick'?'Quick actions':'Dashboard layout','<p>Choose '+(k==='quick'?'up to three shortcuts':'your widgets')+' and use the arrows to reorder them.</p><div id=menuRows></div><div class=menuBottom><button id=resetPins>Restore defaults</button><button id=savePins>Save layout</button></div>')
+  show(k==='quick'?'Quick actions':'Dashboard layout','<p>Choose '+(k==='quick'?'up to four shortcuts':'your widgets')+' and use the arrows to reorder them.</p><div id=menuRows></div><div class=menuBottom><button id=resetPins>Restore defaults</button><button id=savePins>Save layout</button></div>')
   function rows(){
    const root=$('#menuRows');root.replaceChildren()
    for(const i of [...list,...labels.map((_,i)=>i).filter(i=>!list.includes(i))]){
@@ -21,7 +21,7 @@ const studio=(()=>{
     function add(label,click,disabled,title){
      const b=document.createElement('button');b.textContent=label;b.disabled=disabled;b.setAttribute('aria-label',title||label);b.onclick=()=>{click();rows()};row.append(b);return b
     }
-    add((j<0?'+ ':'✓ ')+labels[i],()=>j<0?list.push(i):list.splice(j,1),j<0?k==='quick'&&list.length===3:list.length===1).setAttribute('aria-pressed',j>=0)
+    add((j<0?'+ ':'✓ ')+labels[i],()=>j<0?list.push(i):list.splice(j,1),j<0?k==='quick'&&list.length===4:list.length===1).setAttribute('aria-pressed',j>=0)
     if(j>=0)for(const n of [-1,1])add(n<0?'↑':'↓',()=>{list.splice(j,1);list.splice(j+n,0,i)},j+n<0||j+n>=list.length,'Move '+labels[i]+(n<0?' up':' down'))
     root.append(row)
    }
@@ -59,5 +59,5 @@ const studio=(()=>{
    box.append(wrap)
   })
  }
- return {overview,editor,actions,head,organize}
+ return {find,overview,editor,actions,head,organize}
 })()

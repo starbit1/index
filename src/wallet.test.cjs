@@ -1,6 +1,6 @@
 const {JSDOM}=require('jsdom'),fs=require('fs'),assert=require('node:assert/strict')
 const {Wallet,AbiCoder,TypedDataEncoder,Interface}=require('ethers')
-const dom=new JSDOM(fs.readFileSync('dist/live.html','utf8'),{url:'https://starbit.example/live.html',runScripts:'outside-only'})
+const dom=new JSDOM(fs.readFileSync('src/signing.fixture.html','utf8'),{url:'https://starbit.example/live.html',runScripts:'outside-only'})
 const w=dom.window,doc=w.document,$=id=>doc.getElementById(id),click=id=>$(id).click()
 Object.assign(w,{TextEncoder,TextDecoder,Uint8Array,ArrayBuffer,DataView})
 w.HTMLDialogElement.prototype.showModal=function(){this.open=true}

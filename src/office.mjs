@@ -20,7 +20,7 @@ async function api(action,params){
 const stats=rows=>'<div class="kpis">'+rows.map(([name,value])=>'<section><small>'+safe(name)+'</small><strong>'+safe(value)+'</strong></section>').join('')+'</div>'
 const empty=msg=>'<p class="empty">'+msg+'</p>'
 function guest(){
- root.innerHTML='<section class="gateway"><img src="Icon.svg" width="58" alt=""><h2>'+(admin?'Restricted access':'Get paid with STARBIT')+'</h2><p>'+(admin?'Sign in with an authorized administrator account and your authenticator. Set up two-step verification in Profile → Security &amp; devices.':'Sign in to issue a USDC invoice, request payment from a STARBIT ID or open an invoice. Your linked Base wallet receives funds directly.')+'</p><button id="enter">Sign in</button></section>'
+ root.innerHTML='<section class="gateway"><img src="Icon.svg" width="58" alt=""><h2>'+(admin?'Restricted access':'Invoices and receipts')+'</h2><p>'+(admin?'Sign in with an authorized administrator account and your authenticator. Set up two-step verification in Profile → Security &amp; devices.':'Sign in to issue a USDC invoice, request payment from a STARBIT ID or open an invoice. Live checkout is paused. Review and share requests without moving funds here.')+'</p><button id="enter">Sign in</button></section>'
  on('enter',()=>{if(app.id)throw Error('Sign out of the local wallet profile first.');app.login()})
 }
 async function load(force=false){
@@ -49,6 +49,14 @@ function business(me){
  ${me.address?`<p class="recipient">@${safe(me.handle)} · ${safe(me.address)}</p><label>Amount in USDC<input id=amount inputmode=decimal placeholder="0.00"></label><label>Description<input id=memo maxlength=64 placeholder="Island tour"></label>
  <label>Request from STARBIT ID (optional)<input id=person maxlength=21 placeholder="@username"></label>
  <small>Leave blank to share with any signed-in member who has the link. Keep private information off invoices.</small><button class=full id=issue>Create payment link</button>`:'<p>Sign a wallet challenge in My profile to set your receiving address.</p><a href="members.html#profile">Link Base wallet →</a>'}</section></div>`
+ const reports=document.createElement('section')
+ reports.className='metrics2'
+ reports.innerHTML='<div class=row><h2>Invoice report</h2><button class=plain id=reportExport>Export CSV</button></div><p>Issued requests · Latest 100 records · USDC</p><div class=statLines>'+['Open','Acknowledged','Void','Expired'].map(k=>'<div><b>'+k+'</b><span>'+sent.filter(b=>b.status===k).length+' invoices</span><strong>'+total(k)+'</strong></div>').join('')+'</div><small>Acknowledgements are recorded by the issuer. They do not verify settlement.</small>'
+ root.append(reports)
+ on('reportExport',()=>{
+  const csv=['Date,Status,Amount USDC',...sent.map(b=>[new Date(b.time).toISOString(),['Open','Acknowledged','Void','Expired'].includes(b.status)?b.status:'Other',Number(b.amount)].join(','))].join('\n')
+  const a=document.createElement('a');a.download='STARBIT-invoices.csv';a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+ })
  function ledger(incoming){
    el('out').classList.toggle('active',!incoming);el('in').classList.toggle('active',incoming)
    const list=incoming?received:sent
@@ -69,8 +77,8 @@ async function details(b){
  <small>${b.id} · ${day(b.time)}</small><h1>${safe(b.amount)} USDC</h1><b>${safe(b.description)}</b>
  <p>From @${safe(b.name)} · ${b.recipient==='-'?'Share link':'For @'+safe(b.recipient)}</p><p class=recipient>Base · ${safe(b.address)}</p>
  <strong>${safe(b.status)}</strong> · ${b.closed?day(b.closed):'Expires '+day(b.expires)}
- <p>${acknowledged?'The issuer acknowledged payment. This receipt is not independent blockchain confirmation.':'Verify the address and check your wallet history before paying. A submitted payment may still appear open until the issuer acknowledges it.'}</p>
- <div class=noPrint>${b.status==='Open'?(b.mine?'<button id=paid>Acknowledge payment</button> <button id=void class=plain>Void invoice</button>':'<a class=primary href="live.html#bill='+b.id+'">Review in signing wallet →</a>'):''}</div>
+ <p>${acknowledged?'The issuer acknowledged payment. This receipt is not independent blockchain confirmation.':'This is a record only. STARBIT checkout is paused. Do not send funds.'}</p>
+ <div class=noPrint>${b.status==='Open'?(b.mine?'<button id=paid>Acknowledge payment</button> <button id=void class=plain>Void invoice</button>':'<b>Live checkout unavailable</b>'):''}</div>
  <canvas id=qr></canvas><small>Scan to open this record in STARBIT Pay.</small><div class=noPrint><button id=share>Copy link</button> <button id=print class=plain>Print / Save PDF</button></div></section>`
  on('share',async()=>{await navigator.clipboard.writeText(url);status.textContent='Link copied.'})
  on('print',()=>window.print())
@@ -85,7 +93,7 @@ function consoleView(data){
  root.innerHTML=stats([['Recent members',people.length],['Open cases',cases.filter(r=>['Received','In review'].includes(r.status)).length],['Active listings',offers.length]])+`
  <section><div class=row><h2>Moderation</h2><button class=plain id=reload>Refresh</button></div>
  <p><strong>Risk alerts · ${events.filter(e=>e.operation==='Risk alert').length}</strong> in the latest audit records. Review flagged accounts in the audit log. A warning alone does not establish fraud.</p><p>Latest 100 records in each category. Restrictions prevent new listings, messages and invoices. They do not freeze assets.</p>
- <div class=segments id=tools></div><label>Filter records<input id=search type=search placeholder="Username or reference"></label><div id=queue></div></section>`
+ <div class=pref2><button id=pending class=plain>Active cases</button><button id=risks class=plain>Risk alerts</button><button id=restrictedOnly class=plain>Restricted members</button></div><div class=segments id=tools></div><label>Filter records<input id=search type=search placeholder="Username or reference"></label><div id=queue></div></section>`
  const tabs=['Cases','Members','Listings','Merchant interest','Audit log']
  const rows=[cases,people,offers,interest,events]
  const details=[
@@ -95,10 +103,19 @@ function consoleView(data){
   h=>['@'+h,'Interest only · No identity approval','',[]],
   e=>[e.operation+' · '+e.target,e.result+' · '+e.actor+' · '+day(e.time),'',[]]
  ]
+ let scope=''
+ function focusQueue(i,mode){
+  tab=i;scope=mode;el('search').value=''
+  Array.from(el('tools').children).forEach((b,k)=>b.classList.toggle('active',i===k))
+  for(const id of ['pending','risks','restrictedOnly'])el(id).setAttribute('aria-pressed',String(mode===id))
+  draw()
+ }
+ on('pending',()=>focusQueue(0,'pending'));on('risks',()=>focusQueue(4,'risks'));on('restrictedOnly',()=>focusQueue(1,'restrictedOnly'))
  function draw(){
   el('queue').replaceChildren()
   const q=el('search').value.toLowerCase()
   for(const item of rows[tab]){
+   if(scope==='pending'&&!['Received','In review'].includes(item.status)||scope==='risks'&&item.operation!=='Risk alert'||scope==='restrictedOnly'&&!restricted.includes(item.handle))continue
    const [title,body,target,ops]=details[tab](item)
    if(!(title+' '+body).toLowerCase().includes(q))continue
    const row=document.createElement('div');row.className='record'

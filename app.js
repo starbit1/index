@@ -7,7 +7,7 @@ const coins=[
 ['XRP','XRP',2.18,5.48,'#364456','✕'],
 ['USDC','USD Coin',1,-.02,'#2877cf','$']]
 const initial=()=>({fx:'XCD',qty:[.026,.39,725,2.8,0,0],history:[],stars:[0,1]})
-let state=initial(),page=0,tab=0,hide=false
+let state=initial(),page=0,tab=0,hide=sb.read('private','no')==='yes'
 let demoKey='starbit1'
 function restoreDemo(){
  state=initial()
@@ -43,55 +43,35 @@ function wallet(){
 let ids=coins.map((_,i)=>i).filter(i=>val(i)>0).sort((a,b)=>val(b)-val(a)),p=0
 return `<section><div class=row><h2>My assets</h2>${page===3?'':`<button class=link data-sb="go-3">Demo wallet ${icon('arrow')}</button>`}</div><div class=donut><div class=hole><b>${ids.length}</b><span class=muted>Assets</span></div></div>${ids.map(i=>`<button class=holding data-sb="asset-${i}"><span><i class=dot data-color="${i}"></i><b>${coins[i][0]}</b></span><span class=muted>${num(val(i)/total()*100,1)}%</span><b>${safe(val(i))}</b></button>`).join('')}</section>`}
 function historyList(){return '<section><h2>Transaction history</h2>'+(state.history.map(h=>`<div class="entry row"><span><b>${h.title}</b><small>${h.time} · Demo</small></span><span class=right>${hide?'••••':h.amount}</span></div>`).join('')||'<p>No activity yet. Try a demo trade or receive a test payment.</p>')+'</section>'}
-function go(i){if(i==2)return openOrder(0);page=i;
- history.replaceState(null,'',i===5?'#pro':'#lite');window.dispatchEvent(new Event('starbit-mode'));tab=0;draw();switchStream();scrollTo(0,0)}
+function chartReset(){if(page!==5)clearInterval(depthTimer)}
+function go(i){if(i==2)return exchange.trade();page=i;chartReset();
+ history.replaceState(null,'',['#lite','#markets','#trade','#portfolio','#activity','#pro'][i]);window.dispatchEvent(new Event('starbit-mode'));tab=0;draw();switchStream();scrollTo(0,0)}
 function draw(){
+ const focused=document.activeElement
+ const key=focused?.dataset.sb
  try{paintDashboard()}finally{paintAllocation()}
+ if(key&&!focused.isConnected&&/^[a-z0-9-]+$/.test(key))document.querySelector('[data-sb="'+key+'"]')?.focus({preventScroll:true})
 }
 function paintDashboard(){
 starMenu.render()
 $('#currency').innerHTML=Object.keys(fx).map(c=>`<option ${c===state.fx?'selected':''}>${c}</option>`).join('')
 if(page===5)return renderView()
-if(page===0)return studio.overview()
-$('main').innerHTML=`<div class=row><h1>${pages[page]}</h1><button class=demo data-sb="profile">Demo mode</button></div>${page==0||page==3?hero():'<br>'}`+(page==4?historyList():`<div class=grid>${page==3?historyList():markets()}${wallet()}</div>`)+'<footer>STARBIT demo · Simulated funds and local rates · Use Live wallet for Base transactions</footer>'}
+if(page===0)return exchange.home()
+$('main').innerHTML=`<div class=row><h1>${pages[page]}</h1><button class=demo data-sb="profile">Demo mode</button></div>${page==3?exchange.hero():'<br>'}`+(page==4?historyList():`<div class=grid>${page==3?historyList():markets()}${wallet()}</div>`)+'<footer>STARBIT demo · Simulated funds and local rates · Real-money services paused</footer>'}
 function show(title,html){modal.oninput=null;modal.innerHTML=`<div class=row><h2>${title}</h2><button aria-label="Close" class=dismiss data-sb="close">×</button></div>`+html;if(!modal.open)modal.showModal()}
-function profile(){show('Demo mode','<p>Explore STARBIT with simulated balances. All activity stays in this browser. Charts use Kraken USD data. Local conversions are estimates. Offline assets use labelled demo or delayed prices. This demo is separate from the Base live wallet.</p><button class=cta data-sb="reset">Reset demo account</button>')}
+function profile(){show('Demo mode','<p>Explore STARBIT with simulated balances. Practice activity stays in this browser. Charts use Kraken USD data. Local conversions are estimates. Offline assets use labelled demo or delayed prices. Your watch-only balances are separate.</p><button class=cta data-sb="reset">Reset demo account</button>')}
 function resetDemo(){show('Clear local history?','This restores the original demo balances and watchlist.<button class=cta data-sb="clear">Confirm reset</button>')}
 
-window.addEventListener('hashchange',()=>go(['#charts','#pro'].includes(location.hash)?5:0))
-if(['#charts','#pro'].includes(location.hash))go(5);else draw()
-function openOrder(mode,i=mode?2:0,sell=false){
-const c=coins[i],trade=mode===0,receive=mode===2,j=i===2?5:2,from=trade&&!sell?j:i,to=trade&&!sell?i:j,unit=coins[from][0],id='STARBIT:DEMO:KB473:'+c[0],verb=trade?sell?'Sell':'Buy':receive?'Receive':'Send'
-show(['Trade','Send','Receive'][mode]+' · Demo',`
-${trade?`<div class=tabs><button class="${sell?'':'on'}" data-sb="buy-${i}">Buy</button><button class="${sell?'on':''}" data-sb="sell-${i}">Sell</button></div>`:''}
-<label>Asset<select id=coin class=field>${coins.map((a,k)=>`<option value="${k}" ${k==i?'selected':''}>${a[1]} (${a[0]})</option>`).join('')}</select></label>
-${mode==1?'<label>Demo recipient<input id=dest placeholder="@islandfriend" maxlength=21 autocomplete=off></label>':''}
-${receive?`<img class=qr alt="Demo ID QR" src="${c[0]}.svg"><div class=row><b>${id}</b><button class=link id=copy>Copy</button></div><small>Test ID only. Never send real funds here.</small><br>`:''}
-<div class=row><label for=amount>${trade&&!sell?'Spend':'Amount'} (${unit})</label>${receive?'':'<button id=max class=link>Max · '+qty(state.qty[from])+'</button>'}</div>
-<input id=amount inputmode=decimal placeholder="0.00" maxlength=25><div id=quote></div><button id=review class=cta disabled>Review ${receive?'test payment':trade?'trade':'transfer'}</button>`)
-$('#coin').onchange=e=>openOrder(mode,+e.target.value,sell)
-if(receive)$('#copy').onclick=async e=>{try{await navigator.clipboard.writeText(id);e.target.textContent='Copied'}catch{e.target.outerHTML='<input readonly value="'+id+'" data-sb="select">' }}
-else $('#max').onclick=()=>{$('#amount').value=state.qty[from].toFixed(8);update()}
-function update(){
-let raw=$('#amount').value,n=Number(raw),dest=$('#dest')?.value.trim(),out=Math.floor(n*coins[from][2]/coins[to][2]*1e8)/1e8
-let err=!/^(?:\d+|\d*\.\d{1,8})$/.test(raw)||!(n>0)||n>1e6?'Enter a positive amount up to 1,000,000 with up to 8 decimal places.':!receive&&n>state.qty[from]?'Insufficient demo balance.':mode==1&&!/^@[a-z0-9_]{3,20}$/i.test(dest)?'Use @ followed by 3–20 letters, digits or underscores.':trade&&out<=0?'Increase the amount to receive at least 0.00000001.':''
-let desc=qty(n)+' '+unit+(trade?' → '+qty(out)+' '+coins[to][0]:receive?' to your wallet':' to '+dest),summary=desc+'<br>'+money(n*coins[from][2])+' '+state.fx+' · No demo fee'
-$('#quote').innerHTML=err?(raw?err:''):summary
-$('#review').disabled=!!err
-$('#review').onclick=()=>{
-if(err)return
-show('Review demo '+(trade?'trade':'payment'),'<p>'+summary+'</p><button class=cta id=confirm>Confirm demo '+verb.toLowerCase()+'</button><p><button id=back class=link>Back</button></p>')
-$('#back').onclick=()=>{openOrder(mode,i,sell);$('#amount').value=raw;if(dest)$('#dest').value=dest;$('#amount').dispatchEvent(new Event('input'))}
-$('#confirm').onclick=()=>{
-state.qty[from]=+((state.qty[from]+(receive?n:-n)).toFixed(8))
-if(trade)state.qty[to]=+(state.qty[to]+out).toFixed(8)
-state.history.unshift({title:verb+' '+c[0],amount:desc,time:new Date().toLocaleString()})
-save();draw();show('Demo complete','<p>'+desc+'</p><button class=cta data-sb="history">View activity</button>')
-}}
+function route(){
+ const key=location.hash.slice(1)
+ const target=['lite','markets','trade','portfolio','activity','pro'].indexOf(key)
+ if(key==='charts'||target===5)return go(5)
+ if(['send','receive','convert','trade'].includes(key)){go(0);return key==='trade'?exchange.trade():exchange.flow(key)}
+ go(Math.max(0,target))
 }
-modal.oninput=update
-}
-
+window.addEventListener('hashchange',route)
+function openOrder(mode,i=mode?2:0,sell=false){exchange.flow(mode===1?'send':mode===2?'receive':sell?'sell':'buy',i)}
+route()
 window.novaSnapshot=()=>({hidden:hide,selected,markets:coins.map(([symbol,name,price,change],i)=>({
  symbol,name,price,change,qty:hide?null:state.qty[i],fresh:fresh(i)&&feeds[i].time<=Date.now(),
  closes:feeds[i].rows.slice(-289).map(r=>r[4]),hour:feeds[i].rows.at(-13)?.[4]

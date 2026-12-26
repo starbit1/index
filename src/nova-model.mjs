@@ -34,10 +34,10 @@ const flags=[
 const tips={
  scam:'Describe a message without names, links or secrets. I can flag common tactics, but cannot verify a sender or certify an offer.',
  indicator:'Each 5-minute candle shows open, high, low and close. SMA averages closes. EMA gives recent prices more weight. MACD here compares the 12 and 26 EMAs. RSI compares gains with losses. None predicts the next move.',
- send:'Open Live wallet in a Base wallet browser. Connect, choose Send and look up the STARBIT ID. Confirm the entire address and network independently before signing.',
- receive:'Claim a username and link your Base wallet in My profile. Create a USDC invoice under Business. Verify settlement in your wallet before acknowledging payment.',
- layout:'Choose Customize above the dashboard to move or hide widgets. More changes navigation. The three dots next to the balance actions change shortcuts.',
- demo:'Lite and Pro trades use simulated holdings. Watch-only tracks public balances. Live wallet transactions require your own wallet signature and can move real funds.'
+ send:'Choose Send on Home. Use a demo handle or demo QR, enter an amount and review the network and fee. Real transfers are paused.',
+ receive:'Choose Receive on Home for a practice QR. Merchants can prepare USDC invoices. Live settlement is paused.',
+ layout:'Choose Customize above the dashboard to move or hide widgets. More changes navigation. Choose Edit actions below your balance to change shortcuts.',
+ demo:'Lite and Pro trades use simulated holdings. Watch-only tracks public balances. Real-money services are paused.'
 }
 const pct=n=>(n>0?'+':'')+n.toFixed(2)+'%'
 export function answer(input,c,last){
@@ -45,6 +45,8 @@ export function answer(input,c,last){
  const risks=flags.filter(([pattern])=>pattern.test(q)).map(([,t])=>t)
  if(risks.length)return {risk:true,text:risks.join(' ')+' Stop and verify through an independently opened official channel. Do not sign, pay or share codes.'}
  if(/\b(buy|sell|invest|predict|recommend|should i trade)\b/.test(q))return {text:'I can explain observed prices and exposure. I cannot recommend trades, predict returns or place orders.'}
+ if(/\b(fees?|costs?|gas)\b/.test(q))return {text:'Practice transactions have no fee. On-chain fees depend on network demand and can include rollup charges. Real transfers are paused.'}
+ if(/\b(send|transfer)\b/.test(q))return {text:tips.send,link:'send'}
  const m=c.markets||[]
  const matches=m.filter(x=>[x.symbol,x.name].some(t=>new RegExp('\\b'+t.toLowerCase()+'\\b').test(q)))
  if(/\b(volatility|range|drawdown|swing|stress test)\b/.test(q)){
